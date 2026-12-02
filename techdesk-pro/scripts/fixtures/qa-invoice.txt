@@ -1,0 +1,10 @@
+SYNTHETIC QA INVOICE
+Vendor: QA Text Supplies
+Invoice number: TXT-509
+Invoice date: 2026-11-17
+Description: Test label
+Quantity: 3
+Unit price: USD 6.00
+Subtotal: USD 18.00
+Tax: USD 0.00
+TOTAL DUE: USD 18.00

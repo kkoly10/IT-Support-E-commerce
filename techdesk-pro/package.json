@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --test tests/*.test.mjs",
+    "test:ai:live": "node --env-file=.env.local scripts/test-ai-live.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.9.0",

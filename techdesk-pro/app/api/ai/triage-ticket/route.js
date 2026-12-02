@@ -1,38 +1,14 @@
 import { createClient } from '@supabase/supabase-js'
-import { normalizeRequestCategory } from '../../../../lib/support-ui'
 import { requireAdmin, isInternalCall } from '../../../../lib/supabase/route-auth'
-import { parseClaudeJson } from '../../../../lib/ghost/json'
+import { createAiJson, aiErrorResponse } from '../../../../lib/ai/openai'
+import { TRIAGE_FORMAT, validateTriage } from '../../../../lib/ai/schemas'
+
+export const maxDuration = 120
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
   process.env.SUPABASE_SERVICE_ROLE_KEY
 )
-
-const VALID_AI_CATEGORIES = [
-  'helpdesk',
-  'accounts_access',
-  'email_collaboration',
-  'microsoft_365',
-  'google_workspace',
-  'saas_admin',
-  'portal_account',
-  'billing_scope',
-  'device_guidance',
-  'other',
-]
-
-const normalizeAiCategory = (value) => {
-  if (!value) return 'other'
-  if (VALID_AI_CATEGORIES.includes(value)) return value
-
-  const aliasMap = {
-    security_review: 'other',
-    project_scoped: 'other',
-    unknown: 'other',
-  }
-
-  return aliasMap[value] || 'other'
-}
 
 export async function POST(request) {
   try {
@@ -47,27 +23,22 @@ export async function POST(request) {
       return Response.json({ error: 'Missing ticketId' }, { status: 400 })
     }
 
-    const { data: ticket } = await supabase
+    const { data: ticket, error: ticketError } = await supabase
       .from('tickets')
       .select('*, organization:organizations(name, plan, monthly_ticket_limit), creator:profiles!tickets_created_by_fkey(full_name)')
       .eq('id', ticketId)
       .single()
 
+    if (ticketError && ticketError.code !== 'PGRST116') throw new Error('Could not load the ticket.')
     if (!ticket) {
       return Response.json({ error: 'Ticket not found' }, { status: 404 })
     }
 
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 1200,
-        system: `You are the IT support triage engine for Kocre IT Services.
+    const response = await createAiJson({
+      workload: 'triage',
+      maxOutputTokens: 25000,
+      format: TRIAGE_FORMAT,
+      instructions: `You are the IT support triage engine for Kocre IT Services.
 
 Kocre IT Services is a remote-first IT support business focused on:
 - remote helpdesk support
@@ -105,10 +76,10 @@ Rules:
 - Set ai_escalation_needed to true if it looks security-sensitive, high-impact, or beyond normal solo helpdesk handling
 - Confidence must be between 0.0 and 1.0
 - Return JSON only`,
-        messages: [
-          {
-            role: 'user',
-            content: `Ticket details:
+      input: [
+        {
+          role: 'user',
+          content: `Ticket details:
 - Title: ${ticket.title}
 - Description: ${ticket.description || 'No description provided'}
 - Current category: ${ticket.category || 'Not specified'}
@@ -118,49 +89,19 @@ Rules:
 - Client plan: ${ticket.organization?.plan || 'starter'}
 
 Analyze this ticket for remote IT support triage only.`,
-          },
-        ],
-      }),
+        },
+      ],
     })
-
-    if (!response.ok) {
-      const errText = await response.text()
-      throw new Error(`Anthropic API error: ${errText}`)
-    }
-
-    const aiResult = await response.json()
-    const parsed = parseClaudeJson(aiResult)
-    if (!parsed) {
-      console.error('Triage: model returned unparseable output')
-      return Response.json({ error: 'AI triage returned unparseable output.' }, { status: 502 })
-    }
-
-    const updatePayload = {
-      ai_category: normalizeAiCategory(parsed.ai_category),
-      ai_priority_recommendation: parsed.ai_priority_recommendation || null,
-      ai_difficulty: parsed.ai_difficulty || null,
-      ai_estimated_time: parsed.ai_estimated_time || null,
-      ai_access_needed:
-        typeof parsed.ai_access_needed === 'boolean' ? parsed.ai_access_needed : null,
-      ai_can_auto_resolve:
-        typeof parsed.ai_can_auto_resolve === 'boolean' ? parsed.ai_can_auto_resolve : null,
-      ai_confidence:
-        typeof parsed.ai_confidence === 'number' ? parsed.ai_confidence : null,
-      ai_project_flag:
-        typeof parsed.ai_project_flag === 'boolean' ? parsed.ai_project_flag : false,
-      ai_escalation_needed:
-        typeof parsed.ai_escalation_needed === 'boolean' ? parsed.ai_escalation_needed : false,
-      ai_summary: parsed.ai_summary || ticket.ai_summary || null,
-    }
+    const updatePayload = validateTriage(response.data)
 
     const { error: updateErr } = await supabase
       .from('tickets')
       .update(updatePayload)
       .eq('id', ticketId)
 
-    if (updateErr) throw updateErr
+    if (updateErr) throw new Error('Could not save AI triage.')
 
-    await supabase.from('ticket_messages').insert({
+    const { error: noteError } = await supabase.from('ticket_messages').insert({
       ticket_id: ticketId,
       sender_type: 'system',
       body: `🧠 AI Triage complete
@@ -177,13 +118,14 @@ Confidence: ${updatePayload.ai_confidence ?? 'n/a'}
 Summary: ${updatePayload.ai_summary || 'No summary provided'}`,
       is_internal_note: true,
     })
+    if (noteError) throw new Error('AI triage was saved, but its internal note could not be saved.')
 
     return Response.json({
       success: true,
       triage: updatePayload,
     })
   } catch (err) {
-    console.error('AI triage error:', err)
-    return Response.json({ error: err.message || 'AI triage failed' }, { status: 500 })
+    console.error('AI triage failed:', { code: err.code || 'triage_failed' })
+    return aiErrorResponse(err, 'AI triage could not be completed. Please try again.')
   }
 }

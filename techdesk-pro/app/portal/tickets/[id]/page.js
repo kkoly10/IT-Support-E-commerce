@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import { createClient } from '../../../../lib/supabase/client'
 import { useParams } from 'next/navigation'
 import { CATEGORY_LABELS, PRIORITY_COLORS, STATUS_COLORS, STATUS_LABELS, toLabel } from '../../../../lib/support-ui'
+import { submitSupportReply } from '../../../../lib/support-submission.mjs'
 
 export default function TicketDetailPage() {
   const { id } = useParams()
@@ -11,10 +12,12 @@ export default function TicketDetailPage() {
   const [attachments, setAttachments] = useState([])
   const [newMessage, setNewMessage] = useState('')
   const [sending, setSending] = useState(false)
+  const [replyError, setReplyError] = useState(null)
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState(null)
   const [orgId, setOrgId] = useState(null)
   const messagesEndRef = useRef(null)
+  const replyInFlightRef = useRef(false)
   const supabase = createClient()
 
   // Rating state
@@ -137,19 +140,32 @@ export default function TicketDetailPage() {
     e.preventDefault()
     // Require a loaded ticket — loadTicket scoped that fetch by org, so a
     // missing ticket here means this user isn't authorized to post on it.
-    if (!newMessage.trim() || !userId || !ticket) return
+    if (!newMessage.trim() || !userId || !ticket || replyInFlightRef.current) return
+    replyInFlightRef.current = true
     setSending(true)
+    setReplyError(null)
 
-    await supabase.from('ticket_messages').insert({
-      ticket_id: id,
-      sender_id: userId,
-      sender_type: 'client',
-      body: newMessage.trim(),
-    })
+    try {
+      const result = await submitSupportReply({
+        draft: newMessage,
+        save: (body) => supabase.from('ticket_messages').insert({
+          ticket_id: id,
+          sender_id: userId,
+          sender_type: 'client',
+          body,
+        }),
+      })
 
-    setNewMessage('')
-    setSending(false)
-    loadTicket()
+      setNewMessage(result.draft)
+      setReplyError(result.error)
+      if (result.sent) {
+        // A subsequent refresh failure must not imply the saved reply failed.
+        loadTicket().catch((error) => console.warn('Reply saved, but conversation refresh failed.', error))
+      }
+    } finally {
+      replyInFlightRef.current = false
+      setSending(false)
+    }
   }
 
   async function handleSubmitRating() {
@@ -377,7 +393,14 @@ export default function TicketDetailPage() {
               placeholder="Share a reply or update for the support team..."
               rows={3}
               required
+              disabled={sending}
+              aria-describedby={replyError ? 'reply-error' : undefined}
             />
+            {replyError && (
+              <p id="reply-error" role="alert" style={{ margin: 0, color: '#b42318', fontSize: '0.88rem' }}>
+                {replyError}
+              </p>
+            )}
             <button type="submit" disabled={sending || !newMessage.trim()}>
               {sending ? 'Sending...' : 'Send Reply'}
             </button>

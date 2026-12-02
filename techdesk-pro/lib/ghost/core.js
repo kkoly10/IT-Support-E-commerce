@@ -1,4 +1,4 @@
-import { askClaudeJson } from './anthropic'
+import { askAiJson } from './ai.js'
 import { loadTicketRuntimeContext, updateTicketStatus } from './ticket-loaders'
 import {
   buildSuggestReplyPrompt,
@@ -25,17 +25,26 @@ import {
 import { normalizeRequestCategory } from '../support-ui'
 import { logGhostEvent } from './audit'
 
-function normalizeKnowledgeDraft(ticket, parsed) {
+function requireGeneratedText(value, field) {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new Error(`AI returned an empty or invalid ${field}. Please review the source information and retry.`)
+  }
+  return value.trim()
+}
+
+function normalizeKnowledgeDraft(parsed) {
+  // Missing model output must not be replaced with generic, publishable-looking
+  // content. In particular, never invent completed steps to fill an empty draft.
+  if (!Array.isArray(parsed?.steps_taken) || parsed.steps_taken.length === 0) {
+    throw new Error('AI returned no usable completed steps for the knowledge draft. Review the resolution evidence before generating it again.')
+  }
   return {
-    title: parsed.title || `SOP: ${ticket.title}`,
-    short_summary:
-      parsed.short_summary || ticket.ai_summary || 'Support request resolution summary.',
-    problem: parsed.problem || ticket.description || ticket.title,
+    title: requireGeneratedText(parsed?.title, 'knowledge title'),
+    short_summary: requireGeneratedText(parsed?.short_summary, 'knowledge summary'),
+    problem: requireGeneratedText(parsed?.problem, 'knowledge problem description'),
     likely_cause: parsed.likely_cause || 'Cause to be confirmed by support lead.',
-    steps_taken: Array.isArray(parsed.steps_taken) ? parsed.steps_taken : [],
-    reusable_fix_guidance:
-      parsed.reusable_fix_guidance ||
-      'Document repeatable fix pattern and verify access prerequisites.',
+    steps_taken: parsed.steps_taken.map((step) => requireGeneratedText(step, 'completed knowledge step')),
+    reusable_fix_guidance: requireGeneratedText(parsed?.reusable_fix_guidance, 'reusable fix guidance'),
     future_prevention_note:
       parsed.future_prevention_note ||
       'Add onboarding checks and proactive monitoring where applicable.',
@@ -67,10 +76,10 @@ export async function getTicketCoachSuggestion(ticketId) {
   try {
     const { ticket, conversation } = await loadTicketRuntimeContext(ticketId)
     const prompt = buildSuggestReplyPrompt({ ticket, conversation })
-    const parsed = await askClaudeJson(prompt)
+    const parsed = await askAiJson(prompt)
 
     const result = {
-      suggested_reply: parsed.suggested_reply || '',
+      suggested_reply: requireGeneratedText(parsed?.suggested_reply, 'suggested reply'),
       coach: {
         tone: parsed.coach?.tone || 'Professional and clear',
         next_steps: Array.isArray(parsed.coach?.next_steps) ? parsed.coach.next_steps : [],
@@ -112,10 +121,10 @@ export async function getTicketFollowupDraft(ticketId, draftType) {
   try {
     const { ticket, conversation } = await loadTicketRuntimeContext(ticketId)
     const prompt = buildFollowupDraftPrompt({ ticket, conversation, draftType })
-    const parsed = await askClaudeJson(prompt)
+    const parsed = await askAiJson(prompt)
 
     const result = {
-      draft: parsed.draft || '',
+      draft: requireGeneratedText(parsed?.draft, 'follow-up draft'),
       suggested_status: parsed.suggested_status || 'waiting_on_client',
     }
 
@@ -157,8 +166,8 @@ export async function generateTicketKnowledgeDraft(ticketId) {
     }
 
     const prompt = buildKnowledgeDraftPrompt({ ticket, conversation })
-    const parsed = await askClaudeJson(prompt)
-    const draft = normalizeKnowledgeDraft(ticket, parsed)
+    const parsed = await askAiJson(prompt)
+    const draft = normalizeKnowledgeDraft(parsed)
 
     const draftId = await upsertKnowledgeDraft(ticketId, draft, 'draft')
     await insertKnowledgeNote(ticketId, draft)
@@ -208,14 +217,15 @@ export async function runGhostTicketAction(ticketId, action) {
         conversation,
         draftType: 'waiting_on_client_followup',
       })
-      const parsed = await askClaudeJson(prompt)
+      const parsed = await askAiJson(prompt)
+      const draft = requireGeneratedText(parsed?.draft, 'follow-up draft')
 
       await updateTicketStatus(ticketId, 'waiting_on_client')
 
       const result = {
         success: true,
         action,
-        draft: parsed.draft || '',
+        draft,
         updatedStatus: 'waiting_on_client',
         message: 'Ticket moved to waiting on client and follow-up draft prepared.',
       }
@@ -242,14 +252,15 @@ export async function runGhostTicketAction(ticketId, action) {
         conversation,
         draftType: 'request_access_details',
       })
-      const parsed = await askClaudeJson(prompt)
+      const parsed = await askAiJson(prompt)
+      const draft = requireGeneratedText(parsed?.draft, 'access/details draft')
 
       await updateTicketStatus(ticketId, 'waiting_on_client')
 
       const result = {
         success: true,
         action,
-        draft: parsed.draft || '',
+        draft,
         updatedStatus: 'waiting_on_client',
         message: 'Access/details request draft prepared and ticket moved to waiting on client.',
       }
@@ -272,9 +283,6 @@ export async function runGhostTicketAction(ticketId, action) {
 
     if (action === 'resolve_and_publish') {
       const alreadyTerminal = ['resolved', 'closed'].includes(ticket.status)
-      if (!alreadyTerminal) {
-        await updateTicketStatus(ticketId, 'resolved')
-      }
       // A ticket that was already closed stays closed — don't misreport it as resolved.
       const finalStatus = alreadyTerminal ? ticket.status : 'resolved'
 
@@ -282,12 +290,23 @@ export async function runGhostTicketAction(ticketId, action) {
         ticket: { ...ticket, status: finalStatus },
         conversation,
       })
-      const parsed = await askClaudeJson(prompt)
-      const draft = normalizeKnowledgeDraft(ticket, parsed)
+      const parsed = await askAiJson(prompt)
+      const draft = normalizeKnowledgeDraft(parsed)
 
       const draftId = await upsertKnowledgeDraft(ticketId, draft, 'draft')
       await insertKnowledgeNote(ticketId, draft)
       const articleId = await publishKnowledgeArticle(ticketId, draftId, draft)
+
+      // Generation and every knowledge write must succeed before an open
+      // request can be marked resolved. These writes are not a transaction:
+      // if this final update fails, the published knowledge remains available.
+      if (!alreadyTerminal) {
+        try {
+          await updateTicketStatus(ticketId, 'resolved')
+        } catch (error) {
+          throw new Error('The knowledge article was published, but the support request status could not be updated. Review the existing article and request before retrying.', { cause: error })
+        }
+      }
 
       const result = {
         success: true,
@@ -296,7 +315,9 @@ export async function runGhostTicketAction(ticketId, action) {
         draft,
         draftId,
         articleId,
-        message: 'Ticket resolved and knowledge article published.',
+        message: alreadyTerminal
+          ? `Knowledge article published; ticket remains ${finalStatus}.`
+          : 'Ticket resolved and knowledge article published.',
       }
 
       await logGhostEvent({
@@ -335,7 +356,7 @@ export async function runGhostTicketAction(ticketId, action) {
 export async function getGhostTicketContext(ticketId) {
   try {
     const bundle = await loadGhostContextBundle(ticketId)
-    const parsed = await askClaudeJson(buildGhostContextPrompt(bundle))
+    const parsed = await askAiJson(buildGhostContextPrompt(bundle))
 
     const result = {
       ...parsed,
@@ -393,7 +414,7 @@ export async function runGhostSearch(query) {
     let synthesized = buildGhostSearchFallback(bundle.cleanedQuery, bundle.matches)
 
     try {
-      const parsed = await askClaudeJson(buildGhostSearchPrompt(bundle))
+      const parsed = await askAiJson(buildGhostSearchPrompt(bundle))
       if (parsed?.answer) {
         synthesized = {
           answer: parsed.answer,
@@ -447,7 +468,7 @@ export async function runGhostSearch(query) {
 export async function reviewAssessmentSubmission(assessmentId) {
   try {
     const bundle = await loadAssessmentReviewBundle(assessmentId)
-    const parsed = await askClaudeJson(buildAssessmentReviewPrompt(bundle))
+    const parsed = await askAiJson(buildAssessmentReviewPrompt(bundle))
 
     const result = {
       qualification_summary: parsed.qualification_summary || 'No summary returned.',
@@ -494,7 +515,7 @@ export async function reviewAssessmentSubmission(assessmentId) {
 export async function reviewOnboardingState(organizationId) {
   try {
     const bundle = await loadOnboardingReviewBundle(organizationId)
-    const parsed = await askClaudeJson(buildOnboardingReviewPrompt(bundle))
+    const parsed = await askAiJson(buildOnboardingReviewPrompt(bundle))
 
     const result = {
       lifecycle_summary: parsed.lifecycle_summary || 'No lifecycle summary returned.',

@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { createClient } from '../../../../lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { CATEGORY_LABELS, REQUEST_CATEGORY_OPTIONS, normalizeRequestCategory } from '../../../../lib/support-ui'
+import { createTicketSubmission } from '../../../../lib/support-submission.mjs'
 
 export default function NewTicketPage() {
   const [title, setTitle] = useState('')
@@ -16,9 +17,62 @@ export default function NewTicketPage() {
   const [loading, setLoading] = useState(false)
   const [userId, setUserId] = useState(null)
   const [orgId, setOrgId] = useState(null)
+  const [savedTicketId, setSavedTicketId] = useState(null)
 
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
+  const submitRequest = useMemo(() => createTicketSubmission({
+    async save({ fields }) {
+      const { data: ticket, error: ticketErr } = await supabase
+        .from('tickets')
+        .insert(fields)
+        .select()
+        .single()
+
+      if (ticketErr) throw ticketErr
+      return ticket
+    },
+    async afterSave(ticket, { fields, attachments }) {
+      const failedUploads = []
+      for (const [index, file] of attachments.entries()) {
+        try {
+          const safeName = file.name.replace(/[^\w.-]+/g, '_')
+          const filePath = `${fields.organization_id}/${ticket.id}/${Date.now()}-${index}-${safeName}`
+          const { error: uploadErr } = await supabase.storage
+            .from('ticket-attachments')
+            .upload(filePath, file)
+          if (uploadErr) throw uploadErr
+
+          const { error: attachErr } = await supabase.from('ticket_attachments').insert({
+            ticket_id: ticket.id,
+            file_name: file.name,
+            file_path: filePath,
+            file_size: file.size,
+            mime_type: file.type,
+            uploaded_by: fields.created_by,
+          })
+          if (attachErr) throw attachErr
+        } catch (uploadError) {
+          console.error('Attachment upload failed:', uploadError)
+          failedUploads.push(file.name)
+        }
+      }
+
+      // Optional AI work cannot invalidate the ticket already saved above.
+      try {
+        const workflowRes = await fetch('/api/ai/post-create-ticket', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ticketId: ticket.id }),
+        })
+        if (!workflowRes.ok) console.warn('Post-create AI workflow returned non-OK status. Ticket was still created.')
+      } catch (workflowError) {
+        console.warn('Post-create AI workflow was unavailable. Ticket was still created.', workflowError)
+      }
+
+      return { failedUploads }
+    },
+  }), [supabase])
 
   useEffect(() => {
     let cancelled = false
@@ -54,6 +108,7 @@ export default function NewTicketPage() {
 
   async function handleSubmit(e) {
     e.preventDefault()
+    if (loading || savedTicketId) return
     if (!title.trim() || !description.trim() || !category) return
     if (!userId || !orgId) {
       setError('Please wait a moment while your account context loads, then retry.')
@@ -63,79 +118,44 @@ export default function NewTicketPage() {
     setLoading(true)
     setError(null)
 
+    let result
     try {
-      const normalizedCategory = normalizeRequestCategory(category)
-
-      const { data: ticket, error: ticketErr } = await supabase
-        .from('tickets')
-        .insert({
+      result = await submitRequest({
+        fields: {
           title,
           description,
-          category: normalizedCategory,
+          category: normalizeRequestCategory(category),
           priority,
           platform: platform || null,
           organization_id: orgId,
           created_by: userId,
-        })
-        .select()
-        .single()
-
-      if (ticketErr) throw ticketErr
-
-      const failedUploads = []
-      if (files.length > 0) {
-        for (const [index, file] of files.entries()) {
-          const safeName = file.name.replace(/[^\w.-]+/g, '_')
-          const filePath = `${orgId}/${ticket.id}/${Date.now()}-${index}-${safeName}`
-
-          const { error: uploadErr } = await supabase.storage
-            .from('ticket-attachments')
-            .upload(filePath, file)
-
-          if (uploadErr) {
-            console.error('Attachment upload failed:', uploadErr)
-            failedUploads.push(file.name)
-            continue
-          }
-
-          const { error: attachErr } = await supabase.from('ticket_attachments').insert({
-            ticket_id: ticket.id,
-            file_name: file.name,
-            file_path: filePath,
-            file_size: file.size,
-            mime_type: file.type,
-            uploaded_by: userId,
-          })
-
-          if (attachErr) {
-            console.error('Attachment record insert failed:', attachErr)
-            failedUploads.push(file.name)
-          }
-        }
-      }
-
-      const workflowRes = await fetch('/api/ai/post-create-ticket', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ticketId: ticket.id }),
+        },
+        attachments: files,
       })
-
-      if (!workflowRes.ok) {
-        console.warn('Post-create AI workflow returned non-OK status. Ticket was still created.')
-      }
-
-      if (failedUploads.length > 0) {
-        // The request itself was created — warn instead of silently dropping files.
-        alert(
-          `Your request was created, but these attachments failed to upload: ${failedUploads.join(', ')}. ` +
-          'Please mention this in a reply on the request so our team can collect them.'
-        )
-      }
-
-      router.push(`/portal/tickets/${ticket.id}`)
     } catch (err) {
       console.error('Error creating support request:', err)
       setError(err.message || 'Failed to create support request')
+      setLoading(false)
+      return
+    }
+
+    const { ticket, failedUploads = [], postSaveError } = result
+    setSavedTicketId(ticket.id)
+    if (postSaveError) console.warn('Support request saved, but optional follow-up work failed.', postSaveError)
+
+    if (failedUploads.length > 0) {
+      // The request itself was created — warn instead of silently dropping files.
+      alert(
+        `Your request was created, but these attachments failed to upload: ${failedUploads.join(', ')}. ` +
+        'Please mention this in a reply on the request so our team can collect them.'
+      )
+    }
+
+    try {
+      router.push(`/portal/tickets/${ticket.id}`)
+    } catch (navigationError) {
+      console.error('Could not open saved support request:', navigationError)
+      // Leave the saved-request link visible; the insert must not be retried.
       setLoading(false)
     }
   }
@@ -148,9 +168,9 @@ export default function NewTicketPage() {
 
       <h1 style={{ fontSize: '1.4rem', marginBottom: 4 }}>New Support Request</h1>
       <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem', marginBottom: 24 }}>
-        Describe your issue and our AI will triage it first. If it is a safe low-risk issue,
-        the system may respond immediately. If it needs human attention, we’ll handle it through
-        standard support workflow with clear status updates.
+        Describe your issue and our support team will review it. AI may help organize the
+        request and prepare guidance for review. You can follow updates and reply from
+        the request conversation.
       </p>
 
       <div
@@ -162,8 +182,14 @@ export default function NewTicketPage() {
         }}
       >
         <form onSubmit={handleSubmit}>
+          {savedTicketId && (
+            <p role="status" style={{ marginBottom: 16, color: 'var(--teal)' }}>
+              Your support request is saved. <a href={`/portal/tickets/${savedTicketId}`}>Open your request →</a>
+            </p>
+          )}
           {error && (
             <div
+              role="alert"
               style={{
                 background: '#fee',
                 color: '#c00',
@@ -271,10 +297,10 @@ export default function NewTicketPage() {
           <button
             type="submit"
             className="auth-submit"
-            disabled={loading || !title || !description || !category}
+            disabled={loading || Boolean(savedTicketId) || !title || !description || !category}
             style={{ marginTop: 8 }}
           >
-            {loading ? 'Submitting...' : 'Submit Support Request'}
+            {savedTicketId ? 'Request saved' : loading ? 'Submitting...' : 'Submit Support Request'}
           </button>
         </form>
       </div>
