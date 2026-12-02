@@ -3,21 +3,32 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
 import { createClient } from '../../../lib/supabase/client'
 
 export default function AtlasAIPage() {
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
   const [userId, setUserId] = useState(null)
   const messagesEndRef = useRef(null)
   const inputRef = useRef(null)
+  const sendInFlight = useRef(false)
   const supabase = createClient()
 
   useEffect(() => {
     async function getUser() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user) setUserId(user.id)
+      try {
+        const { data: { user }, error: authError } = await supabase.auth.getUser()
+        if (authError || !user) {
+          setError('We could not verify your sign-in. Reload this page or sign in again to chat with Atlas.')
+          return
+        }
+        setUserId(user.id)
+      } catch {
+        setError('We could not verify your sign-in. Check your connection and reload this page.')
+      }
     }
     getUser()
   }, [])
@@ -28,9 +39,11 @@ export default function AtlasAIPage() {
 
   async function handleSend(e) {
     e.preventDefault()
-    if (!input.trim() || sending || !userId) return
+    if (!input.trim() || sendInFlight.current || !userId) return
+    sendInFlight.current = true
 
     const userMessage = input.trim()
+    setError('')
     setInput('')
     setMessages(prev => [...prev, { role: 'user', content: userMessage }])
     setSending(true)
@@ -48,15 +61,20 @@ export default function AtlasAIPage() {
 
       const data = await response.json()
 
-      if (data.reply) {
+      if (response.ok && data.reply) {
         setMessages(prev => [...prev, { role: 'assistant', content: data.reply }])
       } else {
-        setMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, I had trouble processing that. Please try again.' }])
+        setMessages(prev => prev.slice(0, -1))
+        setInput(userMessage)
+        setError(data.error || 'Atlas could not answer. Your message is ready to retry, or you can open a support request.')
       }
     } catch (err) {
       console.error('Atlas AI error:', err)
-      setMessages(prev => [...prev, { role: 'assistant', content: 'Something went wrong. Please try again in a moment.' }])
+      setMessages(prev => prev.slice(0, -1))
+      setInput(userMessage)
+      setError('Atlas could not connect. Your message is ready to retry, or you can open a support request.')
     } finally {
+      sendInFlight.current = false
       setSending(false)
       inputRef.current?.focus()
     }
@@ -82,9 +100,10 @@ export default function AtlasAIPage() {
           }}>A</div>
           <div>
             <h1 style={{ fontSize: '1.4rem', margin: 0 }}>Atlas AI</h1>
-            <p style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', margin: 0 }}>Your business copilot — ask me anything</p>
+            <p style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', margin: 0 }}>Help with your account, support requests, and IT questions</p>
           </div>
         </div>
+        <Link href="/portal/tickets/new" style={{ fontSize: '0.85rem', color: 'var(--teal)', fontWeight: 600 }}>New support request →</Link>
       </div>
 
       {/* Messages area */}
@@ -104,7 +123,7 @@ export default function AtlasAIPage() {
             }}>A</div>
             <h2 style={{ fontSize: '1.2rem', marginBottom: 8, color: 'var(--ink)' }}>Hey! I'm Atlas AI</h2>
             <p style={{ color: 'var(--ink-muted)', fontSize: '0.92rem', maxWidth: 400, margin: '0 auto 24px' }}>
-              I know your account, your tickets, and your tech stack. Ask me anything about your support requests, tools, users, or IT setup.
+              I can explain your account and recent tickets, and help troubleshoot IT issues. For work that needs the support team, open a support request. This chat does not submit tickets or access your devices.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', maxWidth: 500, margin: '0 auto' }}>
               {SUGGESTIONS.map((s, i) => (
@@ -175,13 +194,15 @@ export default function AtlasAIPage() {
       </div>
 
       {/* Input */}
+      {error && <p role="alert" style={{ color: 'var(--red, #b42318)', fontSize: '0.85rem', margin: '0 0 10px' }}>{error}</p>}
       <form onSubmit={handleSend} style={{ display: 'flex', gap: 8 }}>
         <input
           ref={inputRef}
           type="text"
+          maxLength={4000}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask Atlas anything..."
+          placeholder="Ask an IT or support question..."
           disabled={sending}
           style={{
             flex: 1, padding: '12px 16px',
@@ -192,7 +213,7 @@ export default function AtlasAIPage() {
         />
         <button
           type="submit"
-          disabled={sending || !input.trim()}
+          disabled={sending || !input.trim() || !userId}
           style={{
             padding: '12px 20px', background: 'var(--teal)', color: 'white',
             border: 'none', borderRadius: 10, fontWeight: 600,

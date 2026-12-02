@@ -1,6 +1,9 @@
 import { createClient } from '@supabase/supabase-js'
 import { requireAdmin, isInternalCall } from '../../../../lib/supabase/route-auth'
-import { parseClaudeJson } from '../../../../lib/ghost/json'
+import { createAiJson, aiErrorResponse } from '../../../../lib/ai/openai'
+import { AUTO_RESOLVE_FORMAT, validateAutoResolve } from '../../../../lib/ai/schemas'
+
+export const maxDuration = 120
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -13,11 +16,11 @@ const AUTO_RESOLVE_ALLOWLIST = [
 ]
 
 function safeToAutoResolve(ticket) {
-  if (!ticket.ai_can_auto_resolve) return false
-  if (typeof ticket.ai_confidence !== 'number' || ticket.ai_confidence < 0.9) return false
-  if (ticket.ai_access_needed) return false
-  if (ticket.ai_project_flag) return false
-  if (ticket.ai_escalation_needed) return false
+  if (ticket.ai_can_auto_resolve !== true) return false
+  if (!Number.isFinite(ticket.ai_confidence) || ticket.ai_confidence < 0.9 || ticket.ai_confidence > 1) return false
+  if (ticket.ai_access_needed !== false) return false
+  if (ticket.ai_project_flag !== false) return false
+  if (ticket.ai_escalation_needed !== false) return false
   if (!AUTO_RESOLVE_ALLOWLIST.includes(ticket.ai_category)) return false
   return true
 }
@@ -35,18 +38,19 @@ export async function POST(request) {
       return Response.json({ error: 'Missing ticketId' }, { status: 400 })
     }
 
-    const { data: ticket } = await supabase
+    const { data: ticket, error: ticketError } = await supabase
       .from('tickets')
       .select('*, organization:organizations(name, plan), creator:profiles!tickets_created_by_fkey(full_name)')
       .eq('id', ticketId)
       .single()
 
+    if (ticketError && ticketError.code !== 'PGRST116') throw new Error('Could not load the ticket.')
     if (!ticket) {
       return Response.json({ error: 'Ticket not found' }, { status: 404 })
     }
 
     if (!safeToAutoResolve(ticket)) {
-      await supabase.from('ticket_messages').insert({
+      const { error: skipError } = await supabase.from('ticket_messages').insert({
         ticket_id: ticketId,
         sender_type: 'system',
         body: `🛑 AutoResolve skipped.
@@ -58,6 +62,7 @@ Project flag: ${String(ticket.ai_project_flag)}
 Escalation needed: ${String(ticket.ai_escalation_needed)}`,
         is_internal_note: true,
       })
+      if (skipError) throw new Error('Could not save the AutoResolve skip note.')
 
       return Response.json({
         resolved: false,
@@ -65,17 +70,11 @@ Escalation needed: ${String(ticket.ai_escalation_needed)}`,
       })
     }
 
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 1600,
-        system: `You are AutoResolve AI at Kocre IT Services.
+    const response = await createAiJson({
+      workload: 'draft',
+      maxOutputTokens: 25000,
+      format: AUTO_RESOLVE_FORMAT,
+      instructions: `You are AutoResolve AI at Kocre IT Services.
 
 Kocre IT Services is a remote-first IT support business.
 You may only auto-resolve very low-risk tickets such as:
@@ -102,10 +101,10 @@ Return ONLY valid JSON in this exact format:
   "difficulty": "easy",
   "estimated_time": "5 minutes"
 }`,
-        messages: [
-          {
-            role: 'user',
-            content: `Safe auto-resolution candidate:
+      input: [
+        {
+          role: 'user',
+          content: `Safe auto-resolution candidate:
 - Title: ${ticket.title}
 - Description: ${ticket.description || 'No description provided'}
 - AI category: ${ticket.ai_category || 'unknown'}
@@ -114,27 +113,12 @@ Return ONLY valid JSON in this exact format:
 - Plan: ${ticket.organization?.plan || 'starter'}
 
 Write the final reply and internal summary now.`,
-          },
-        ],
-      }),
+        },
+      ],
     })
+    const parsed = validateAutoResolve(response.data)
 
-    if (!response.ok) {
-      const errText = await response.text()
-      throw new Error(`Anthropic API error: ${errText}`)
-    }
-
-    const aiResult = await response.json()
-    const parsed = parseClaudeJson(aiResult)
-    if (!parsed) {
-      console.error('AutoResolve: model returned unparseable output')
-      return Response.json({
-        resolved: false,
-        message: 'AutoResolve returned unparseable output.',
-      })
-    }
-
-    if (!parsed.can_resolve || !parsed.auto_reply) {
+    if (!parsed.can_resolve || parsed.confidence < 0.9 || parsed.difficulty !== 'easy' || !parsed.auto_reply.trim()) {
       return Response.json({
         resolved: false,
         message: 'AutoResolve did not return a safe resolution.',
@@ -143,7 +127,7 @@ Write the final reply and internal summary now.`,
 
     // Human-supervised: post the AI reply as an INTERNAL draft for review,
     // never directly to the client, and never auto-resolve the ticket.
-    await supabase.from('ticket_messages').insert({
+    const { error: draftError } = await supabase.from('ticket_messages').insert({
       ticket_id: ticketId,
       sender_type: 'system',
       body: `🤖 AI-suggested reply — DRAFT for review. Do not forward without checking.
@@ -155,13 +139,15 @@ Summary: ${parsed.admin_note || 'No note provided'}`,
       is_internal_note: true,
       ai_generated: true,
     })
+    if (draftError) throw new Error('Could not save the internal AI draft.')
 
-    await supabase
+    const { error: updateError } = await supabase
       .from('tickets')
       .update({
         ai_summary: parsed.admin_note || ticket.ai_summary || null,
       })
       .eq('id', ticketId)
+    if (updateError) throw new Error('The internal AI draft was saved, but its summary could not be saved.')
 
     return Response.json({
       resolved: false,
@@ -171,7 +157,7 @@ Summary: ${parsed.admin_note || 'No note provided'}`,
       message: 'AI generated a draft reply for review. It has not been sent to the client.',
     })
   } catch (err) {
-    console.error('AutoResolve error:', err)
-    return Response.json({ error: err.message || 'AutoResolve failed' }, { status: 500 })
+    console.error('AutoResolve failed:', { code: err.code || 'draft_failed' })
+    return aiErrorResponse(err, 'The AI draft could not be completed. Please try again.')
   }
 }

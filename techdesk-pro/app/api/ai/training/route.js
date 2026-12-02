@@ -1,7 +1,10 @@
 // File: app/api/ai/training/route.js (new — mkdir -p app/api/ai/training)
 
 import { requireAdmin } from '../../../../lib/supabase/route-auth'
-import { parseClaudeJson } from '../../../../lib/ghost/json'
+import { createAiJson, aiErrorResponse } from '../../../../lib/ai/openai'
+import { TRAINING_FORMAT, validateTraining } from '../../../../lib/ai/schemas'
+
+export const maxDuration = 120
 
 export async function POST(request) {
   try {
@@ -9,21 +12,19 @@ export async function POST(request) {
     if (auth.error) return Response.json({ error: auth.error }, { status: auth.status })
 
     const { topic, difficulty, serviceArea } = await request.json()
-    if (!topic) {
+    if (typeof topic !== 'string' || !topic.trim()) {
       return Response.json({ error: 'Missing topic' }, { status: 400 })
     }
+    if ((difficulty != null && difficulty !== '' && !['beginner', 'intermediate', 'advanced'].includes(difficulty)) ||
+        (serviceArea != null && typeof serviceArea !== 'string')) {
+      return Response.json({ error: 'Invalid training options' }, { status: 400 })
+    }
 
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 3000,
-        system: `You are an expert IT trainer at Kocre IT Services. You're teaching someone who is smart and a fast learner but has limited IT experience. They run an AI-powered managed IT services business and need to understand these topics well enough to help clients.
+    const response = await createAiJson({
+      workload: 'training',
+      maxOutputTokens: 25000,
+      format: TRAINING_FORMAT,
+      instructions: `You are an expert IT trainer at Kocre IT Services. You're teaching someone who is smart and a fast learner but has limited IT experience. They run an AI-powered managed IT services business and need to understand these topics well enough to help clients.
 
 Your training content must be:
 - Written in plain English, no jargon without explanation
@@ -42,7 +43,7 @@ Respond in this exact JSON format:
     {
       "title": "Step title",
       "explanation": "What to do and why, written simply",
-      "pro_tip": "Optional insider tip"
+      "pro_tip": "Optional insider tip, or null when none is needed"
     }
   ],
   "common_client_scenarios": [
@@ -55,35 +56,22 @@ Respond in this exact JSON format:
   "quick_reference": ["Bullet point cheat sheet items for quick reference"],
   "what_to_escalate": "Situations where they should NOT try to fix it themselves and should find a specialist instead"
 }`,
-        messages: [
-          {
-            role: 'user',
-            content: `Create training content for: "${topic}"
+      input: [
+        {
+          role: 'user',
+          content: `Create training content for: "${topic}"
 Service area: ${serviceArea || 'General IT'}
 Difficulty level: ${difficulty || 'beginner'}
 
 Make it practical and actionable. Return ONLY valid JSON.`
-          }
-        ],
-      }),
+        }
+      ],
     })
-
-    if (!response.ok) {
-      const errText = await response.text()
-      throw new Error(`API error: ${errText}`)
-    }
-
-    const aiResult = await response.json()
-    const parsed = parseClaudeJson(aiResult)
-    if (!parsed) {
-      console.error('Training: model returned unparseable output')
-      return Response.json({ error: 'AI returned unparseable training content.' }, { status: 502 })
-    }
-
+    const parsed = validateTraining(response.data)
     return Response.json(parsed)
 
   } catch (err) {
-    console.error('Training API error:', err)
-    return Response.json({ error: err.message || 'Failed to generate training' }, { status: 500 })
+    console.error('Training generation failed:', { code: err.code || 'training_failed' })
+    return aiErrorResponse(err, 'Failed to generate training. Please try again.')
   }
 }

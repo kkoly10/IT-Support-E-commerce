@@ -1,6 +1,8 @@
 import { runGhostTicketAction } from '../../../../lib/ghost/core'
 import { requireAdmin } from '../../../../lib/supabase/route-auth'
 
+export const maxDuration = 120
+
 export async function POST(request) {
   try {
     const auth = await requireAdmin()

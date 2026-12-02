@@ -32,6 +32,11 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# Temporary live-QA bookkeeping; the final synthetic evidence is reviewable.
+/docs/OPENAI_LIVE_QA.json.lock
+/docs/OPENAI_LIVE_QA.json.tmp
 
 # vercel
 .vercel

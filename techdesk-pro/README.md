@@ -1,3 +1,12 @@
+## Kocre IT AI configuration and tests
+
+The server-side AI workloads use OpenAI Responses, defaulting to `gpt-6.2-sol`. Configure `OPENAI_API_KEY` as a server-only secret; see `.env.example` for the existing Supabase/internal workflow settings and optional model overrides. The retired Anthropic model is no longer used.
+
+- Run `npm test` for the complete offline regression suite.
+- Run `npm run build` for the production build.
+- Live API tests are opt-in and consume credit: `npm run test:ai:live -- --live`.
+- Read [the migration and release notes](../docs/OPENAI_MSP_MIGRATION.md) for behavior, validation boundaries, and deployment requirements.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

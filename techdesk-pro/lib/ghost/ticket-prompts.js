@@ -138,7 +138,9 @@ Rules:
 - avoid fluff
 - avoid mentioning e-commerce, website-build, or automation-build business lines
 - steps should be concise and operational
-- if conversation data is sparse, infer carefully and stay practical`,
+- describe completed steps only when the supplied conversation records them
+- never invent an action, successful repair, verification, or root cause; clearly label an unconfirmed likely cause
+- if no completed steps are documented, return an empty steps_taken array and explain that a verified resolution is missing`,
     userContent: `Resolved support request details:
 - Ticket number: ${ticket.ticket_number || 'n/a'}
 - Title: ${ticket.title}

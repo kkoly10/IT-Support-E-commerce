@@ -2,11 +2,15 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { requireAdmin } from '../../../../lib/supabase/route-auth'
+import { createAiJson, aiErrorResponse } from '../../../../lib/ai/openai'
+import { REPORT_FORMAT, validateReport } from '../../../../lib/ai/schemas'
 import {
   businessHoursBetween,
   getFirstAgentReplyAt,
   getResponseTargetHours,
 } from '../../../../lib/sla'
+
+export const maxDuration = 120
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -39,21 +43,23 @@ export async function POST(request) {
         : `${reportYear}-${String(reportMonthNum + 1).padStart(2, '0')}-01`
 
     // Get org info
-    const { data: org } = await supabase
+    const { data: org, error: orgError } = await supabase
       .from('organizations')
       .select('*')
       .eq('id', organizationId)
       .single()
 
+    if (orgError && orgError.code !== 'PGRST116') throw new Error('Could not load the organization.')
     if (!org) return Response.json({ error: 'Org not found' }, { status: 404 })
 
     // Get tickets for the month
-    const { data: tickets } = await supabase
+    const { data: tickets, error: ticketsError } = await supabase
       .from('tickets')
       .select('*')
       .eq('organization_id', organizationId)
       .gte('created_at', startDate)
       .lt('created_at', endDate)
+    if (ticketsError) throw new Error('Could not load the report tickets.')
 
     const totalTickets = tickets?.length || 0
     const resolved = tickets?.filter(t => t.status === 'resolved' || t.status === 'closed').length || 0
@@ -75,11 +81,12 @@ export async function POST(request) {
     let withResponseCount = 0
 
     for (const ticket of tickets || []) {
-      const { data: msgs } = await supabase
+      const { data: msgs, error: messagesError } = await supabase
         .from('ticket_messages')
         .select('sender_type, is_internal_note, created_at')
         .eq('ticket_id', ticket.id)
         .order('created_at', { ascending: true })
+      if (messagesError) throw new Error('Could not load response-time evidence.')
 
       const firstReplyAt = getFirstAgentReplyAt(msgs)
       if (!firstReplyAt) continue
@@ -113,22 +120,24 @@ export async function POST(request) {
     })
 
     // Get ratings for the month
-    const { data: ratings } = await supabase
+    const { data: ratings, error: ratingsError } = await supabase
       .from('ticket_ratings')
       .select('rating')
       .eq('organization_id', organizationId)
       .gte('created_at', startDate)
       .lt('created_at', endDate)
+    if (ratingsError) throw new Error('Could not load satisfaction ratings.')
 
     const avgRating = ratings?.length > 0
       ? (ratings.reduce((sum, r) => sum + r.rating, 0) / ratings.length).toFixed(1)
       : null
 
     // Get training compliance
-    const { data: trainingStatuses } = await supabase
+    const { data: trainingStatuses, error: trainingError } = await supabase
       .from('training_assignment_status')
       .select('status')
       .eq('organization_id', organizationId)
+    if (trainingError) throw new Error('Could not load training compliance.')
 
     const trainingTotal = trainingStatuses?.length || 0
     const trainingComplete = trainingStatuses?.filter(s => s.status === 'completed').length || 0
@@ -143,19 +152,20 @@ export async function POST(request) {
         ? Math.round((slaCompliantCount / withResponseCount) * 100)
         : null
 
-    // Generate AI recommendations
-    const aiResponse = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 1024,
-        system: 'You are a managed IT services consultant writing the recommendations section of a monthly client report. Be specific, actionable, and concise. Write 3-5 bullet points.',
-        messages: [{
+    // The measured report remains useful when recommendations are unavailable.
+    // Keep an explicit AI error instead of presenting generated or empty advice
+    // as a successful model result.
+    let recommendations = []
+    let aiError = null
+    try {
+      const aiResponse = await createAiJson({
+        workload: 'report',
+        maxOutputTokens: 25000,
+        format: REPORT_FORMAT,
+        instructions: `You are a managed IT services consultant writing the recommendations section of a monthly client report. Be specific, actionable, and concise. Write 3-5 bullet points.
+
+Training compliance measures completion, not lateness. Do not describe incomplete or pending assignments as overdue unless supplied due dates establish that they are past due. When due dates are absent, recommend following up on incomplete assignments or checking due dates without assuming lateness.`,
+        input: [{
           role: 'user',
           content: `Write recommendations for ${org.name} based on their monthly IT report:
 - Total tickets: ${totalTickets} (${resolved} resolved, ${open} still open)
@@ -170,31 +180,13 @@ export async function POST(request) {
 - Plan: ${org.plan}
 - Platform: ${org.platform || 'Not specified'}
 
-Give 3-5 specific, actionable recommendations. Return as a JSON array of strings.`
+Give 3-5 specific, actionable recommendations. Return JSON in the form {"recommendations": ["Recommendation 1", "Recommendation 2", "Recommendation 3"]}.`
         }],
-      }),
-    })
-
-    let recommendations = []
-    let aiError = null
-    if (aiResponse.ok) {
-      const aiData = await aiResponse.json()
-      const blocks = Array.isArray(aiData?.content) ? aiData.content : []
-      const text = blocks.map((b) => b?.text || '').join('')
-      try {
-        const cleaned = text.replace(/```json\n?|```/g, '').trim()
-        const parsed = JSON.parse(cleaned)
-        // The prompt asks for a JSON array of strings; valid-but-wrong-shape
-        // output (object/number) must not crash the report after the AI spend.
-        recommendations = Array.isArray(parsed) ? parsed.map(String) : text ? [text] : []
-      } catch {
-        recommendations = text ? [text] : []
-      }
-    } else {
-      // Surface persistent key/billing failures instead of silently shipping a
-      // report with empty recommendations.
-      aiError = `Recommendations unavailable: AI request failed (${aiResponse.status}).`
-      console.error('AutoReport AI failure:', aiResponse.status, await aiResponse.text().catch(() => ''))
+      })
+      recommendations = validateReport(aiResponse.data).recommendations
+    } catch (error) {
+      aiError = 'Recommendations unavailable: AI assistance could not complete this request. Please try again.'
+      console.error('AutoReport recommendations unavailable:', { code: error.code || 'report_ai_failed' })
     }
 
     // Build report data
@@ -233,17 +225,13 @@ Give 3-5 specific, actionable recommendations. Return as a JSON array of strings
       onConflict: 'organization_id,report_month',
     })
     if (upsertError) {
-      console.error('AutoReport save failed:', upsertError)
-      return Response.json(
-        { error: `Report computed but could not be saved: ${upsertError.message}` },
-        { status: 500 }
-      )
+      throw new Error('Report computed but could not be saved.')
     }
 
     return Response.json(reportData)
 
   } catch (err) {
-    console.error('AutoReport error:', err)
-    return Response.json({ error: err.message }, { status: 500 })
+    console.error('AutoReport failed:', { code: err.code || 'report_failed' })
+    return aiErrorResponse(err, 'The report could not be completed and saved. Please try again.')
   }
 }

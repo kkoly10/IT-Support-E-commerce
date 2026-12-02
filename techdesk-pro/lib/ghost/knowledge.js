@@ -123,10 +123,14 @@ export async function publishKnowledgeArticle(ticketId, draftId, draft) {
 
     if (error) throw error
 
-    await supabase
+    const { error: draftStatusError } = await supabase
       .from('kb_sop_drafts')
       .update({ status: 'published' })
       .eq('id', draftId)
+
+    if (draftStatusError) {
+      throw new Error('The knowledge article was published, but its draft status could not be updated. Review the existing article before retrying.', { cause: draftStatusError })
+    }
 
     return existingArticle.id
   }
@@ -144,10 +148,14 @@ export async function publishKnowledgeArticle(ticketId, draftId, draft) {
 
   if (insertError) throw insertError
 
-  await supabase
+  const { error: draftStatusError } = await supabase
     .from('kb_sop_drafts')
     .update({ status: 'published' })
     .eq('id', draftId)
+
+  if (draftStatusError) {
+    throw new Error('The knowledge article was published, but its draft status could not be updated. Review the existing article before retrying.', { cause: draftStatusError })
+  }
 
   return insertedArticle.id
 }
