@@ -1,0 +1,231 @@
+{
+  "observedAt": "2026-12-02T23:13:21.995Z",
+  "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+  "catalogSha256": "fee9fe5d66f71deb099a37cb6ef0df82a178e0c6841dff5f7086bac0f79b50a4",
+  "catalogSource": "DEVICE_ANNOUNCEMENT",
+  "sourceCommit": "9850e6d5a3b671c9de063d244ee1c8944984544c",
+  "requests": [
+    "f76b663f-6adf-4c5d-9840-82bdbfb3f23b",
+    "64a88ab6-fb80-42dc-9445-7ed6774b3703",
+    "d0ca0682-f6f9-4bc9-a36a-042efb118c21"
+  ],
+  "health": {
+    "ok": true,
+    "mode": "full",
+    "killSwitchActive": false
+  },
+  "policy": {
+    "toolReadiness": {
+      "system.health": {
+        "state": "enabled",
+        "backend": "NOT_PROBED",
+        "policyMode": "full",
+        "reasonCode": "ARGUMENT_AUTHORIZATION_STILL_REQUIRED",
+        "argumentChecksRequired": true
+      },
+      "system.info": {
+        "state": "enabled",
+        "backend": "NOT_PROBED",
+        "policyMode": "full",
+        "reasonCode": "ARGUMENT_AUTHORIZATION_STILL_REQUIRED",
+        "argumentChecksRequired": true
+      },
+      "filesystem.info": {
+        "state": "enabled",
+        "backend": "NOT_PROBED",
+        "policyMode": "full",
+        "reasonCode": "ARGUMENT_AUTHORIZATION_STILL_REQUIRED",
+        "argumentChecksRequired": true
+      },
+      "filesystem.read": {
+        "state": "enabled",
+        "backend": "NOT_PROBED",
+        "policyMode": "full",
+        "reasonCode": "ARGUMENT_AUTHORIZATION_STILL_REQUIRED",
+        "argumentChecksRequired": true
+      },
+      "filesystem.write": {
+        "state": "enabled",
+        "backend": "NOT_PROBED",
+        "policyMode": "full",
+        "reasonCode": "ARGUMENT_AUTHORIZATION_STILL_REQUIRED",
+        "argumentChecksRequired": true
+      }
+    },
+    "transportLimits": {
+      "cloud": {
+        "largeTextStrategy": "Write bounded chunks to a new owned staging file, verify its hash, then publish by filesystem.move; do not append blindly after a lost response.",
+        "maximumResponseBytes": 4194304,
+        "maximumArgumentsBytes": 65536
+      },
+      "local": {
+        "maxReadBytes": 2097152,
+        "maxWriteBytes": 4194304,
+        "maxToolOutputBytes": 2097152
+      }
+    }
+  },
+  "limits": "Read-only connector qualification; no application credential or filesystem effect tested.",
+  "tools": [
+    {
+      "name": "system.info",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true,
+        "destructiveHint": false
+      },
+      "availability": {
+        "provider": "macos",
+        "supported": true,
+        "verification": "EXISTING_MAC_IMPLEMENTATION"
+      }
+    },
+    {
+      "name": "system.health",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true,
+        "destructiveHint": false
+      },
+      "availability": {
+        "provider": "macos",
+        "supported": true,
+        "verification": "EXISTING_MAC_IMPLEMENTATION"
+      }
+    },
+    {
+      "name": "filesystem.info",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true,
+        "destructiveHint": false
+      },
+      "availability": {
+        "provider": "macos",
+        "supported": true,
+        "verification": "EXISTING_MAC_IMPLEMENTATION"
+      }
+    },
+    {
+      "name": "filesystem.read",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "length": {
+            "type": "integer",
+            "maximum": 5000,
+            "minimum": 1
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "encoding": {
+            "enum": [
+              "utf8",
+              "base64"
+            ],
+            "type": "string"
+          },
+          "byteLength": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "byteOffset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expectedSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "characterOffset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true,
+        "destructiveHint": false
+      },
+      "availability": {
+        "provider": "macos",
+        "supported": true,
+        "verification": "EXISTING_MAC_IMPLEMENTATION"
+      }
+    },
+    {
+      "name": "filesystem.write",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path",
+          "content"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "overwrite": {
+            "type": "boolean"
+          },
+          "operationId": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "description": "Optional caller-generated idempotency key. Reusing it with identical arguments returns the cached result; reusing it for a different action is rejected."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true,
+        "destructiveHint": true
+      },
+      "availability": {
+        "provider": "macos",
+        "supported": true,
+        "verification": "EXISTING_MAC_IMPLEMENTATION"
+      }
+    }
+  ]
+}

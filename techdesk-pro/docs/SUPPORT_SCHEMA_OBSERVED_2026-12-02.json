@@ -1,0 +1,2350 @@
+{
+  "observed_at": "2026-12-02",
+  "project_ref": "ibmdgjfhuxlxmyejqqdx",
+  "source": "Authenticated Supabase CLI read-only catalog query on owner Mac",
+  "columns": [
+    {
+      "column": "id",
+      "default": "gen_random_uuid()",
+      "nullable": "NO",
+      "table": "devices",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "organization_id",
+      "default": null,
+      "nullable": "NO",
+      "table": "devices",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "created_by_user_id",
+      "default": null,
+      "nullable": "YES",
+      "table": "devices",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "name",
+      "default": null,
+      "nullable": "NO",
+      "table": "devices",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "hostname",
+      "default": null,
+      "nullable": "YES",
+      "table": "devices",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "device_type",
+      "default": "'workstation'::text",
+      "nullable": "YES",
+      "table": "devices",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "os_family",
+      "default": null,
+      "nullable": "YES",
+      "table": "devices",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "os_version",
+      "default": null,
+      "nullable": "YES",
+      "table": "devices",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "serial_number",
+      "default": null,
+      "nullable": "YES",
+      "table": "devices",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "assigned_user",
+      "default": null,
+      "nullable": "YES",
+      "table": "devices",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "site_label",
+      "default": null,
+      "nullable": "YES",
+      "table": "devices",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "support_status",
+      "default": "'pending_enrollment'::text",
+      "nullable": "NO",
+      "table": "devices",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "is_attended_only",
+      "default": "true",
+      "nullable": "NO",
+      "table": "devices",
+      "type": "boolean",
+      "udt": "bool"
+    },
+    {
+      "column": "unattended_access_approved",
+      "default": "false",
+      "nullable": "NO",
+      "table": "devices",
+      "type": "boolean",
+      "udt": "bool"
+    },
+    {
+      "column": "unattended_approved_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "devices",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "unattended_approved_by_user_id",
+      "default": null,
+      "nullable": "YES",
+      "table": "devices",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "notes",
+      "default": null,
+      "nullable": "YES",
+      "table": "devices",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "last_seen_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "devices",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "created_at",
+      "default": "now()",
+      "nullable": "NO",
+      "table": "devices",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "updated_at",
+      "default": "now()",
+      "nullable": "NO",
+      "table": "devices",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "id",
+      "default": "gen_random_uuid()",
+      "nullable": "NO",
+      "table": "organizations",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "name",
+      "default": null,
+      "nullable": "NO",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "slug",
+      "default": null,
+      "nullable": "NO",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "plan",
+      "default": "'starter'::plan_tier",
+      "nullable": "NO",
+      "table": "organizations",
+      "type": "USER-DEFINED",
+      "udt": "plan_tier"
+    },
+    {
+      "column": "stripe_customer_id",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "stripe_subscription_id",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "monthly_ticket_limit",
+      "default": "10",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "integer",
+      "udt": "int4"
+    },
+    {
+      "column": "tickets_used_this_month",
+      "default": "0",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "integer",
+      "udt": "int4"
+    },
+    {
+      "column": "billing_cycle_start",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "date",
+      "udt": "date"
+    },
+    {
+      "column": "website_url",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "platform",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "store_url",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "onboarded_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "notes",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "created_at",
+      "default": "now()",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "updated_at",
+      "default": "now()",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "primary_service",
+      "default": "'it'::text",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "service_types",
+      "default": "'{it}'::text[]",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "ARRAY",
+      "udt": "_text"
+    },
+    {
+      "column": "client_status",
+      "default": "'lead'::text",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "lead_interest",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "lead_score",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "integer",
+      "udt": "int4"
+    },
+    {
+      "column": "needs_human_review",
+      "default": "false",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "boolean",
+      "udt": "bool"
+    },
+    {
+      "column": "agreement_status",
+      "default": "'none'::text",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "payment_status",
+      "default": "'none'::text",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "onboarding_status",
+      "default": "'not_started'::text",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "team_size",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "integer",
+      "udt": "int4"
+    },
+    {
+      "column": "industry",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "support_hours_note",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "access_status",
+      "default": "'not_started'::text",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "documentation_status",
+      "default": "'not_started'::text",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "primary_contact_confirmed",
+      "default": "false",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "boolean",
+      "udt": "bool"
+    },
+    {
+      "column": "environment_summary",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "supported_platforms",
+      "default": "'{}'::text[]",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "ARRAY",
+      "udt": "_text"
+    },
+    {
+      "column": "onboarding_blockers",
+      "default": "'{}'::text[]",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "ARRAY",
+      "udt": "_text"
+    },
+    {
+      "column": "support_ready",
+      "default": "false",
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "boolean",
+      "udt": "bool"
+    },
+    {
+      "column": "discovery_profile",
+      "default": "'{}'::jsonb",
+      "nullable": "NO",
+      "table": "organizations",
+      "type": "jsonb",
+      "udt": "jsonb"
+    },
+    {
+      "column": "discovery_completed",
+      "default": "false",
+      "nullable": "NO",
+      "table": "organizations",
+      "type": "boolean",
+      "udt": "bool"
+    },
+    {
+      "column": "discovery_review_status",
+      "default": "'not_started'::text",
+      "nullable": "NO",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "discovery_reviewed_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "discovery_review_notes",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "kickoff_status",
+      "default": "'not_scheduled'::text",
+      "nullable": "NO",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "kickoff_scheduled_for",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "kickoff_completed_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "support_activated_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "hypercare_status",
+      "default": "'not_started'::text",
+      "nullable": "NO",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "hypercare_start_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "hypercare_end_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "first_review_scheduled_for",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "onboarding_handoff_notes",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "launch_pack_status",
+      "default": "'not_delivered'::text",
+      "nullable": "NO",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "launch_pack_delivered_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "launch_pack_notes",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "client_guide_acknowledged_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "security_policy_acknowledged_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "qbr_cadence",
+      "default": "'quarterly'::text",
+      "nullable": "NO",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "next_qbr_scheduled_for",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "offboarding_plan_status",
+      "default": "'not_defined'::text",
+      "nullable": "NO",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "offboarding_notes",
+      "default": null,
+      "nullable": "YES",
+      "table": "organizations",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "id",
+      "default": null,
+      "nullable": "NO",
+      "table": "profiles",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "organization_id",
+      "default": null,
+      "nullable": "YES",
+      "table": "profiles",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "email",
+      "default": null,
+      "nullable": "NO",
+      "table": "profiles",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "full_name",
+      "default": null,
+      "nullable": "NO",
+      "table": "profiles",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "avatar_url",
+      "default": null,
+      "nullable": "YES",
+      "table": "profiles",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "role",
+      "default": "'client'::user_role",
+      "nullable": "NO",
+      "table": "profiles",
+      "type": "USER-DEFINED",
+      "udt": "user_role"
+    },
+    {
+      "column": "phone",
+      "default": null,
+      "nullable": "YES",
+      "table": "profiles",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "job_title",
+      "default": null,
+      "nullable": "YES",
+      "table": "profiles",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "is_primary_contact",
+      "default": "false",
+      "nullable": "YES",
+      "table": "profiles",
+      "type": "boolean",
+      "udt": "bool"
+    },
+    {
+      "column": "last_seen_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "profiles",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "created_at",
+      "default": "now()",
+      "nullable": "YES",
+      "table": "profiles",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "updated_at",
+      "default": "now()",
+      "nullable": "YES",
+      "table": "profiles",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "id",
+      "default": "gen_random_uuid()",
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "organization_id",
+      "default": null,
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "service_key",
+      "default": null,
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "supported_users",
+      "default": null,
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "integer",
+      "udt": "int4"
+    },
+    {
+      "column": "authorized_signer_user_id",
+      "default": null,
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "price_version",
+      "default": null,
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "monthly_cents",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "integer",
+      "udt": "int4"
+    },
+    {
+      "column": "setup_cents",
+      "default": "0",
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "integer",
+      "udt": "int4"
+    },
+    {
+      "column": "one_time_cents",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "integer",
+      "udt": "int4"
+    },
+    {
+      "column": "pricing_explanation",
+      "default": "''::text",
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "scope_summary",
+      "default": null,
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "exclusions",
+      "default": "''::text",
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "external_costs",
+      "default": "''::text",
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "support_window",
+      "default": "'As agreed in writing'::text",
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "quote_valid_until",
+      "default": null,
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "source_selection",
+      "default": "'{}'::jsonb",
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "jsonb",
+      "udt": "jsonb"
+    },
+    {
+      "column": "status",
+      "default": "'offered'::text",
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "revision",
+      "default": "0",
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "integer",
+      "udt": "int4"
+    },
+    {
+      "column": "offered_at",
+      "default": "now()",
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "offered_by",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "accepted_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "accepted_by",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "accepted_name",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "agreement_reference",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "agreement_verified_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "agreement_verified_by",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "payment_reference",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "payment_verified_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "payment_verified_by",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "check_evidence",
+      "default": "'{}'::jsonb",
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "jsonb",
+      "udt": "jsonb"
+    },
+    {
+      "column": "onboarding_started_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "onboarding_started_by",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "activated_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "activated_by",
+      "default": null,
+      "nullable": "YES",
+      "table": "service_orders",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "updated_at",
+      "default": "now()",
+      "nullable": "NO",
+      "table": "service_orders",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "id",
+      "default": "gen_random_uuid()",
+      "nullable": "NO",
+      "table": "ticket_messages",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "ticket_id",
+      "default": null,
+      "nullable": "NO",
+      "table": "ticket_messages",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "sender_id",
+      "default": null,
+      "nullable": "YES",
+      "table": "ticket_messages",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "sender_type",
+      "default": null,
+      "nullable": "NO",
+      "table": "ticket_messages",
+      "type": "USER-DEFINED",
+      "udt": "sender_type"
+    },
+    {
+      "column": "body",
+      "default": null,
+      "nullable": "NO",
+      "table": "ticket_messages",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "is_internal_note",
+      "default": "false",
+      "nullable": "YES",
+      "table": "ticket_messages",
+      "type": "boolean",
+      "udt": "bool"
+    },
+    {
+      "column": "ai_generated",
+      "default": "false",
+      "nullable": "YES",
+      "table": "ticket_messages",
+      "type": "boolean",
+      "udt": "bool"
+    },
+    {
+      "column": "created_at",
+      "default": "now()",
+      "nullable": "YES",
+      "table": "ticket_messages",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "id",
+      "default": "gen_random_uuid()",
+      "nullable": "NO",
+      "table": "tickets",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "ticket_number",
+      "default": "nextval('tickets_ticket_number_seq'::regclass)",
+      "nullable": "NO",
+      "table": "tickets",
+      "type": "integer",
+      "udt": "int4"
+    },
+    {
+      "column": "organization_id",
+      "default": null,
+      "nullable": "NO",
+      "table": "tickets",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "created_by",
+      "default": null,
+      "nullable": "NO",
+      "table": "tickets",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "assigned_to",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "uuid",
+      "udt": "uuid"
+    },
+    {
+      "column": "title",
+      "default": null,
+      "nullable": "NO",
+      "table": "tickets",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "description",
+      "default": null,
+      "nullable": "NO",
+      "table": "tickets",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "status",
+      "default": "'open'::ticket_status",
+      "nullable": "NO",
+      "table": "tickets",
+      "type": "USER-DEFINED",
+      "udt": "ticket_status"
+    },
+    {
+      "column": "priority",
+      "default": "'medium'::ticket_priority",
+      "nullable": "NO",
+      "table": "tickets",
+      "type": "USER-DEFINED",
+      "udt": "ticket_priority"
+    },
+    {
+      "column": "category",
+      "default": null,
+      "nullable": "NO",
+      "table": "tickets",
+      "type": "USER-DEFINED",
+      "udt": "ticket_category"
+    },
+    {
+      "column": "tags",
+      "default": "'{}'::text[]",
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "ARRAY",
+      "udt": "_text"
+    },
+    {
+      "column": "platform",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "store_url",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "ai_suggested_priority",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "USER-DEFINED",
+      "udt": "ticket_priority"
+    },
+    {
+      "column": "ai_summary",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "first_response_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "resolved_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "closed_at",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "sla_response_hours",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "integer",
+      "udt": "int4"
+    },
+    {
+      "column": "sla_breached",
+      "default": "false",
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "boolean",
+      "udt": "bool"
+    },
+    {
+      "column": "created_at",
+      "default": "now()",
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "updated_at",
+      "default": "now()",
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "timestamp with time zone",
+      "udt": "timestamptz"
+    },
+    {
+      "column": "ai_category",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "ai_priority_recommendation",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "ai_difficulty",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "ai_estimated_time",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "text",
+      "udt": "text"
+    },
+    {
+      "column": "ai_access_needed",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "boolean",
+      "udt": "bool"
+    },
+    {
+      "column": "ai_can_auto_resolve",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "boolean",
+      "udt": "bool"
+    },
+    {
+      "column": "ai_confidence",
+      "default": null,
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "numeric",
+      "udt": "numeric"
+    },
+    {
+      "column": "ai_project_flag",
+      "default": "false",
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "boolean",
+      "udt": "bool"
+    },
+    {
+      "column": "ai_escalation_needed",
+      "default": "false",
+      "nullable": "YES",
+      "table": "tickets",
+      "type": "boolean",
+      "udt": "bool"
+    }
+  ],
+  "constraints": [
+    {
+      "definition": "FOREIGN KEY (created_by_user_id) REFERENCES profiles(id) ON DELETE SET NULL",
+      "name": "devices_created_by_user_id_fkey",
+      "table": "devices"
+    },
+    {
+      "definition": "CHECK ((device_type = ANY (ARRAY['workstation'::text, 'laptop'::text, 'desktop'::text, 'server'::text, 'vm'::text, 'other'::text])))",
+      "name": "devices_device_type_check",
+      "table": "devices"
+    },
+    {
+      "definition": "FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE",
+      "name": "devices_organization_id_fkey",
+      "table": "devices"
+    },
+    {
+      "definition": "PRIMARY KEY (id)",
+      "name": "devices_pkey",
+      "table": "devices"
+    },
+    {
+      "definition": "CHECK ((support_status = ANY (ARRAY['pending_enrollment'::text, 'enrolled'::text, 'offline'::text, 'retired'::text, 'error'::text])))",
+      "name": "devices_support_status_check",
+      "table": "devices"
+    },
+    {
+      "definition": "FOREIGN KEY (unattended_approved_by_user_id) REFERENCES profiles(id) ON DELETE SET NULL",
+      "name": "devices_unattended_approved_by_user_id_fkey",
+      "table": "devices"
+    },
+    {
+      "definition": "PRIMARY KEY (id)",
+      "name": "organizations_pkey",
+      "table": "organizations"
+    },
+    {
+      "definition": "UNIQUE (slug)",
+      "name": "organizations_slug_key",
+      "table": "organizations"
+    },
+    {
+      "definition": "FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE",
+      "name": "profiles_id_fkey",
+      "table": "profiles"
+    },
+    {
+      "definition": "FOREIGN KEY (organization_id) REFERENCES organizations(id)",
+      "name": "profiles_organization_id_fkey",
+      "table": "profiles"
+    },
+    {
+      "definition": "PRIMARY KEY (id)",
+      "name": "profiles_pkey",
+      "table": "profiles"
+    },
+    {
+      "definition": "FOREIGN KEY (accepted_by) REFERENCES auth.users(id) ON DELETE SET NULL",
+      "name": "service_orders_accepted_by_fkey",
+      "table": "service_orders"
+    },
+    {
+      "definition": "FOREIGN KEY (activated_by) REFERENCES auth.users(id) ON DELETE SET NULL",
+      "name": "service_orders_activated_by_fkey",
+      "table": "service_orders"
+    },
+    {
+      "definition": "FOREIGN KEY (agreement_verified_by) REFERENCES auth.users(id) ON DELETE SET NULL",
+      "name": "service_orders_agreement_verified_by_fkey",
+      "table": "service_orders"
+    },
+    {
+      "definition": "FOREIGN KEY (authorized_signer_user_id) REFERENCES auth.users(id) ON DELETE RESTRICT",
+      "name": "service_orders_authorized_signer_user_id_fkey",
+      "table": "service_orders"
+    },
+    {
+      "definition": "CHECK ((monthly_cents >= 0))",
+      "name": "service_orders_monthly_cents_check",
+      "table": "service_orders"
+    },
+    {
+      "definition": "FOREIGN KEY (offered_by) REFERENCES auth.users(id) ON DELETE SET NULL",
+      "name": "service_orders_offered_by_fkey",
+      "table": "service_orders"
+    },
+    {
+      "definition": "FOREIGN KEY (onboarding_started_by) REFERENCES auth.users(id) ON DELETE SET NULL",
+      "name": "service_orders_onboarding_started_by_fkey",
+      "table": "service_orders"
+    },
+    {
+      "definition": "CHECK ((one_time_cents >= 0))",
+      "name": "service_orders_one_time_cents_check",
+      "table": "service_orders"
+    },
+    {
+      "definition": "FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE",
+      "name": "service_orders_organization_id_fkey",
+      "table": "service_orders"
+    },
+    {
+      "definition": "FOREIGN KEY (payment_verified_by) REFERENCES auth.users(id) ON DELETE SET NULL",
+      "name": "service_orders_payment_verified_by_fkey",
+      "table": "service_orders"
+    },
+    {
+      "definition": "PRIMARY KEY (id)",
+      "name": "service_orders_pkey",
+      "table": "service_orders"
+    },
+    {
+      "definition": "CHECK ((((service_key = 'one_time'::text) AND (one_time_cents > 0) AND (monthly_cents IS NULL)) OR ((service_key = ANY (ARRAY['remote'::text, 'managed'::text, 'secure'::text])) AND (monthly_cents > 0) AND (one_time_cents IS NULL)) OR ((service_key = 'custom'::text) AND ((COALESCE(monthly_cents, 0) > 0) OR (COALESCE(one_time_cents, 0) > 0)))))",
+      "name": "service_orders_price_shape",
+      "table": "service_orders"
+    },
+    {
+      "definition": "CHECK ((revision >= 0))",
+      "name": "service_orders_revision_check",
+      "table": "service_orders"
+    },
+    {
+      "definition": "CHECK (((char_length(scope_summary) >= 12) AND (char_length(scope_summary) <= 8000)))",
+      "name": "service_orders_scope_summary_check",
+      "table": "service_orders"
+    },
+    {
+      "definition": "CHECK ((service_key = ANY (ARRAY['one_time'::text, 'remote'::text, 'managed'::text, 'secure'::text, 'custom'::text])))",
+      "name": "service_orders_service_key_check",
+      "table": "service_orders"
+    },
+    {
+      "definition": "CHECK ((setup_cents >= 0))",
+      "name": "service_orders_setup_cents_check",
+      "table": "service_orders"
+    },
+    {
+      "definition": "CHECK ((status = ANY (ARRAY['offered'::text, 'accepted'::text, 'onboarding'::text, 'active'::text, 'declined'::text, 'withdrawn'::text])))",
+      "name": "service_orders_status_check",
+      "table": "service_orders"
+    },
+    {
+      "definition": "CHECK (((supported_users >= 1) AND (supported_users <= 250)))",
+      "name": "service_orders_supported_users_check",
+      "table": "service_orders"
+    },
+    {
+      "definition": "PRIMARY KEY (id)",
+      "name": "ticket_messages_pkey",
+      "table": "ticket_messages"
+    },
+    {
+      "definition": "FOREIGN KEY (sender_id) REFERENCES profiles(id)",
+      "name": "ticket_messages_sender_id_fkey",
+      "table": "ticket_messages"
+    },
+    {
+      "definition": "FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE",
+      "name": "ticket_messages_ticket_id_fkey",
+      "table": "ticket_messages"
+    },
+    {
+      "definition": "FOREIGN KEY (assigned_to) REFERENCES profiles(id)",
+      "name": "tickets_assigned_to_fkey",
+      "table": "tickets"
+    },
+    {
+      "definition": "FOREIGN KEY (created_by) REFERENCES profiles(id)",
+      "name": "tickets_created_by_fkey",
+      "table": "tickets"
+    },
+    {
+      "definition": "FOREIGN KEY (organization_id) REFERENCES organizations(id)",
+      "name": "tickets_organization_id_fkey",
+      "table": "tickets"
+    },
+    {
+      "definition": "PRIMARY KEY (id)",
+      "name": "tickets_pkey",
+      "table": "tickets"
+    },
+    {
+      "definition": "UNIQUE (ticket_number)",
+      "name": "tickets_ticket_number_key",
+      "table": "tickets"
+    }
+  ],
+  "grants": [
+    {
+      "privilege": "INSERT",
+      "role": "anon",
+      "table": "devices"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "anon",
+      "table": "devices"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "anon",
+      "table": "devices"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "anon",
+      "table": "devices"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "anon",
+      "table": "devices"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "anon",
+      "table": "devices"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "anon",
+      "table": "devices"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "authenticated",
+      "table": "devices"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "authenticated",
+      "table": "devices"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "authenticated",
+      "table": "devices"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "authenticated",
+      "table": "devices"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "authenticated",
+      "table": "devices"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "authenticated",
+      "table": "devices"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "authenticated",
+      "table": "devices"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "service_role",
+      "table": "devices"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "service_role",
+      "table": "devices"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "service_role",
+      "table": "devices"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "service_role",
+      "table": "devices"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "service_role",
+      "table": "devices"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "service_role",
+      "table": "devices"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "service_role",
+      "table": "devices"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "anon",
+      "table": "organizations"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "anon",
+      "table": "organizations"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "anon",
+      "table": "organizations"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "anon",
+      "table": "organizations"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "anon",
+      "table": "organizations"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "anon",
+      "table": "organizations"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "anon",
+      "table": "organizations"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "authenticated",
+      "table": "organizations"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "authenticated",
+      "table": "organizations"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "authenticated",
+      "table": "organizations"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "authenticated",
+      "table": "organizations"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "authenticated",
+      "table": "organizations"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "authenticated",
+      "table": "organizations"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "authenticated",
+      "table": "organizations"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "service_role",
+      "table": "organizations"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "service_role",
+      "table": "organizations"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "service_role",
+      "table": "organizations"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "service_role",
+      "table": "organizations"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "service_role",
+      "table": "organizations"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "service_role",
+      "table": "organizations"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "service_role",
+      "table": "organizations"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "anon",
+      "table": "profiles"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "anon",
+      "table": "profiles"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "anon",
+      "table": "profiles"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "anon",
+      "table": "profiles"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "anon",
+      "table": "profiles"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "anon",
+      "table": "profiles"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "anon",
+      "table": "profiles"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "authenticated",
+      "table": "profiles"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "authenticated",
+      "table": "profiles"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "authenticated",
+      "table": "profiles"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "authenticated",
+      "table": "profiles"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "authenticated",
+      "table": "profiles"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "authenticated",
+      "table": "profiles"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "authenticated",
+      "table": "profiles"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "service_role",
+      "table": "profiles"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "service_role",
+      "table": "profiles"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "service_role",
+      "table": "profiles"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "service_role",
+      "table": "profiles"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "service_role",
+      "table": "profiles"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "service_role",
+      "table": "profiles"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "service_role",
+      "table": "profiles"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "authenticated",
+      "table": "service_orders"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "authenticated",
+      "table": "service_orders"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "authenticated",
+      "table": "service_orders"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "authenticated",
+      "table": "service_orders"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "service_role",
+      "table": "service_orders"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "service_role",
+      "table": "service_orders"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "service_role",
+      "table": "service_orders"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "service_role",
+      "table": "service_orders"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "service_role",
+      "table": "service_orders"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "service_role",
+      "table": "service_orders"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "service_role",
+      "table": "service_orders"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "anon",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "anon",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "anon",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "anon",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "anon",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "anon",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "anon",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "authenticated",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "authenticated",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "authenticated",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "authenticated",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "authenticated",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "authenticated",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "authenticated",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "service_role",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "service_role",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "service_role",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "service_role",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "service_role",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "service_role",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "service_role",
+      "table": "ticket_messages"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "anon",
+      "table": "tickets"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "anon",
+      "table": "tickets"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "anon",
+      "table": "tickets"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "anon",
+      "table": "tickets"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "anon",
+      "table": "tickets"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "anon",
+      "table": "tickets"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "anon",
+      "table": "tickets"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "authenticated",
+      "table": "tickets"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "authenticated",
+      "table": "tickets"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "authenticated",
+      "table": "tickets"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "authenticated",
+      "table": "tickets"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "authenticated",
+      "table": "tickets"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "authenticated",
+      "table": "tickets"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "authenticated",
+      "table": "tickets"
+    },
+    {
+      "privilege": "INSERT",
+      "role": "service_role",
+      "table": "tickets"
+    },
+    {
+      "privilege": "SELECT",
+      "role": "service_role",
+      "table": "tickets"
+    },
+    {
+      "privilege": "UPDATE",
+      "role": "service_role",
+      "table": "tickets"
+    },
+    {
+      "privilege": "DELETE",
+      "role": "service_role",
+      "table": "tickets"
+    },
+    {
+      "privilege": "TRUNCATE",
+      "role": "service_role",
+      "table": "tickets"
+    },
+    {
+      "privilege": "REFERENCES",
+      "role": "service_role",
+      "table": "tickets"
+    },
+    {
+      "privilege": "TRIGGER",
+      "role": "service_role",
+      "table": "tickets"
+    }
+  ],
+  "policies": [
+    {
+      "check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND ((p.role = 'admin'::user_role) OR (p.organization_id = devices.organization_id)))))",
+      "cmd": "INSERT",
+      "name": "devices_insert_policy",
+      "qual": null,
+      "roles": [
+        "public"
+      ],
+      "table": "devices"
+    },
+    {
+      "check": null,
+      "cmd": "SELECT",
+      "name": "devices_select_policy",
+      "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND ((p.role = 'admin'::user_role) OR (p.organization_id = devices.organization_id)))))",
+      "roles": [
+        "public"
+      ],
+      "table": "devices"
+    },
+    {
+      "check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND ((p.role = 'admin'::user_role) OR (p.organization_id = devices.organization_id)))))",
+      "cmd": "UPDATE",
+      "name": "devices_update_policy",
+      "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND ((p.role = 'admin'::user_role) OR (p.organization_id = devices.organization_id)))))",
+      "roles": [
+        "public"
+      ],
+      "table": "devices"
+    },
+    {
+      "check": null,
+      "cmd": "ALL",
+      "name": "admins_manage_orgs",
+      "qual": "( SELECT is_admin() AS is_admin)",
+      "roles": [
+        "public"
+      ],
+      "table": "organizations"
+    },
+    {
+      "check": null,
+      "cmd": "SELECT",
+      "name": "clients_read_own_org",
+      "qual": "(id = ( SELECT get_user_org_id() AS get_user_org_id))",
+      "roles": [
+        "public"
+      ],
+      "table": "organizations"
+    },
+    {
+      "check": null,
+      "cmd": "ALL",
+      "name": "admins_manage_profiles",
+      "qual": "( SELECT is_admin() AS is_admin)",
+      "roles": [
+        "public"
+      ],
+      "table": "profiles"
+    },
+    {
+      "check": "((( SELECT auth.uid() AS uid) = id) AND (role = 'client'::user_role))",
+      "cmd": "INSERT",
+      "name": "profiles_self_insert_client",
+      "qual": null,
+      "roles": [
+        "public"
+      ],
+      "table": "profiles"
+    },
+    {
+      "check": "(( SELECT auth.uid() AS uid) = id)",
+      "cmd": "UPDATE",
+      "name": "profiles_self_update",
+      "qual": "(( SELECT auth.uid() AS uid) = id)",
+      "roles": [
+        "public"
+      ],
+      "table": "profiles"
+    },
+    {
+      "check": null,
+      "cmd": "SELECT",
+      "name": "profiles_visible_as_message_sender",
+      "qual": "is_visible_message_sender(id)",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "profiles"
+    },
+    {
+      "check": null,
+      "cmd": "SELECT",
+      "name": "users_read_org_profiles",
+      "qual": "(organization_id = ( SELECT get_user_org_id() AS get_user_org_id))",
+      "roles": [
+        "public"
+      ],
+      "table": "profiles"
+    },
+    {
+      "check": null,
+      "cmd": "SELECT",
+      "name": "users_read_own_profile",
+      "qual": "(id = ( SELECT auth.uid() AS uid))",
+      "roles": [
+        "public"
+      ],
+      "table": "profiles"
+    },
+    {
+      "check": null,
+      "cmd": "SELECT",
+      "name": "service_orders_tenant_read",
+      "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND ((p.role = 'admin'::user_role) OR (p.organization_id = service_orders.organization_id)))))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "service_orders"
+    },
+    {
+      "check": null,
+      "cmd": "ALL",
+      "name": "admins_manage_messages",
+      "qual": "( SELECT is_admin() AS is_admin)",
+      "roles": [
+        "public"
+      ],
+      "table": "ticket_messages"
+    },
+    {
+      "check": "((ticket_id IN ( SELECT t.id\n   FROM tickets t\n  WHERE (t.organization_id = ( SELECT get_user_org_id() AS get_user_org_id)))) AND (sender_type = 'client'::sender_type) AND (is_internal_note = false))",
+      "cmd": "INSERT",
+      "name": "clients_create_messages",
+      "qual": null,
+      "roles": [
+        "public"
+      ],
+      "table": "ticket_messages"
+    },
+    {
+      "check": null,
+      "cmd": "SELECT",
+      "name": "clients_read_non_internal_messages",
+      "qual": "((is_internal_note = false) AND (ticket_id IN ( SELECT t.id\n   FROM tickets t\n  WHERE (t.organization_id = ( SELECT get_user_org_id() AS get_user_org_id)))))",
+      "roles": [
+        "public"
+      ],
+      "table": "ticket_messages"
+    },
+    {
+      "check": null,
+      "cmd": "ALL",
+      "name": "admins_manage_tickets",
+      "qual": "( SELECT is_admin() AS is_admin)",
+      "roles": [
+        "public"
+      ],
+      "table": "tickets"
+    },
+    {
+      "check": "(organization_id = ( SELECT get_user_org_id() AS get_user_org_id))",
+      "cmd": "INSERT",
+      "name": "clients_create_tickets",
+      "qual": null,
+      "roles": [
+        "public"
+      ],
+      "table": "tickets"
+    },
+    {
+      "check": null,
+      "cmd": "SELECT",
+      "name": "clients_read_own_tickets",
+      "qual": "(organization_id = ( SELECT get_user_org_id() AS get_user_org_id))",
+      "roles": [
+        "public"
+      ],
+      "table": "tickets"
+    },
+    {
+      "check": null,
+      "cmd": "UPDATE",
+      "name": "clients_update_own_tickets",
+      "qual": "((organization_id = ( SELECT get_user_org_id() AS get_user_org_id)) AND (created_by = ( SELECT auth.uid() AS uid)))",
+      "roles": [
+        "public"
+      ],
+      "table": "tickets"
+    }
+  ],
+  "tables": [
+    "access_requests",
+    "activity_log",
+    "agreement_signatures",
+    "assessment_submissions",
+    "audit_events",
+    "checkins",
+    "connected_integrations",
+    "device_agents",
+    "devices",
+    "document_jobs",
+    "ghost_activity_logs",
+    "kb_articles",
+    "kb_sop_drafts",
+    "knowledge_articles",
+    "monthly_reports",
+    "onboarding_tasks",
+    "organization_access_requests",
+    "organization_contacts",
+    "organization_documents",
+    "organizations",
+    "profiles",
+    "remote_sessions",
+    "service_orders",
+    "ticket_attachments",
+    "ticket_messages",
+    "ticket_ratings",
+    "tickets",
+    "training_assignment_status",
+    "training_assignments",
+    "training_courses",
+    "training_progress"
+  ],
+  "triggers": [
+    {
+      "action": "EXECUTE FUNCTION set_updated_at()",
+      "event": "UPDATE",
+      "name": "trg_tickets_updated_at",
+      "table": "tickets",
+      "timing": "BEFORE"
+    },
+    {
+      "action": "EXECUTE FUNCTION profiles_block_privilege_escalation()",
+      "event": "UPDATE",
+      "name": "tr_profiles_block_privilege_escalation",
+      "table": "profiles",
+      "timing": "BEFORE"
+    },
+    {
+      "action": "EXECUTE FUNCTION set_updated_at()",
+      "event": "UPDATE",
+      "name": "trg_profiles_updated_at",
+      "table": "profiles",
+      "timing": "BEFORE"
+    },
+    {
+      "action": "EXECUTE FUNCTION prevent_direct_commercial_activation()",
+      "event": "UPDATE",
+      "name": "tr_prevent_direct_commercial_activation",
+      "table": "organizations",
+      "timing": "BEFORE"
+    },
+    {
+      "action": "EXECUTE FUNCTION set_updated_at()",
+      "event": "UPDATE",
+      "name": "trg_organizations_updated_at",
+      "table": "organizations",
+      "timing": "BEFORE"
+    }
+  ]
+}

@@ -278,7 +278,7 @@ export default function DashboardPage() {
           )}
         </div>
         {lifecycle === 'active' ? (
-          <a href="/portal/tickets/new" className="dashboard-new-ticket">+ New Support Request</a>
+          <a href="/portal/atlas" className="dashboard-new-ticket">Ask Atlas / Get support →</a>
         ) : lifecycle === 'onboarding' ? (
           <a href="/portal/onboarding" className="dashboard-new-ticket">Continue setup</a>
         ) : (
@@ -286,7 +286,19 @@ export default function DashboardPage() {
         )}
       </div>
 
-      <ServiceRequestSummary selection={org?.discovery_profile?.service_selection} />
+      <section className="dashboard-section" style={{ marginBottom: 20, borderColor: '#c8ded4', background: '#f7fbf9' }}>
+        <div className="dashboard-section-header"><h2>What can we help you with?</h2></div>
+        <p style={{ color: 'var(--ink-light)', fontSize: '.9rem', lineHeight: 1.7, margin: '0 0 15px' }}>
+          Ask a question or describe an issue in Atlas. Your conversation stays saved, support requests keep the same history, and you can follow progress or ask for a person in one place.
+          {lifecycle !== 'active' && ' You can contact us while service setup or scope is being confirmed.'}
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+          <a href="/portal/atlas" className="dashboard-new-ticket">Start or resume a conversation →</a>
+          <a href="/portal/tickets/new" style={{ fontSize: '.85rem', color: 'var(--teal)' }}>Use the request form</a>
+        </div>
+      </section>
+
+      {lifecycle !== 'active' && <ServiceRequestSummary selection={org?.discovery_profile?.service_selection} />}
       {(lifecycle === 'lead' || lifecycle === 'onboarding' || lifecycle === 'active') && (
         <div className="dashboard-actions" style={{ marginBottom: 18 }}>
           <a href="/portal/activation" className="action-card">
@@ -430,10 +442,6 @@ export default function DashboardPage() {
                         <span className="ticket-platform">
                           Category: {toLabel(ticket.category, CATEGORY_LABELS)}
                         </span>
-                        <span className="ticket-platform">
-                          AI Category: {toLabel(ticket.ai_category, CATEGORY_LABELS)}
-                        </span>
-                        <span className="ticket-platform">AI Confidence: {asPct(ticket.ai_confidence)}</span>
                       </div>
                     </div>
 

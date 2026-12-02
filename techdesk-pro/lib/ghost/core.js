@@ -1,5 +1,5 @@
 import { askAiJson } from './ai.js'
-import { loadTicketRuntimeContext, updateTicketStatus } from './ticket-loaders'
+import { loadTicketRuntimeContext } from './ticket-loaders'
 import {
   buildSuggestReplyPrompt,
   buildFollowupDraftPrompt,
@@ -220,14 +220,12 @@ export async function runGhostTicketAction(ticketId, action) {
       const parsed = await askAiJson(prompt)
       const draft = requireGeneratedText(parsed?.draft, 'follow-up draft')
 
-      await updateTicketStatus(ticketId, 'waiting_on_client')
-
       const result = {
         success: true,
         action,
         draft,
-        updatedStatus: 'waiting_on_client',
-        message: 'Ticket moved to waiting on client and follow-up draft prepared.',
+        suggested_status: 'waiting_on_client',
+        message: 'Follow-up draft prepared for review. The request status is unchanged.',
       }
 
       await logGhostEvent({
@@ -238,7 +236,7 @@ export async function runGhostTicketAction(ticketId, action) {
         summary: result.message,
         inputPayload: { ticketId, action },
         outputPayload: {
-          updatedStatus: result.updatedStatus,
+          suggested_status: result.suggested_status,
           hasDraft: !!result.draft,
         },
       })
@@ -255,14 +253,12 @@ export async function runGhostTicketAction(ticketId, action) {
       const parsed = await askAiJson(prompt)
       const draft = requireGeneratedText(parsed?.draft, 'access/details draft')
 
-      await updateTicketStatus(ticketId, 'waiting_on_client')
-
       const result = {
         success: true,
         action,
         draft,
-        updatedStatus: 'waiting_on_client',
-        message: 'Access/details request draft prepared and ticket moved to waiting on client.',
+        suggested_status: 'waiting_on_client',
+        message: 'Access/details request draft prepared for review. The request status is unchanged.',
       }
 
       await logGhostEvent({
@@ -273,7 +269,7 @@ export async function runGhostTicketAction(ticketId, action) {
         summary: result.message,
         inputPayload: { ticketId, action },
         outputPayload: {
-          updatedStatus: result.updatedStatus,
+          suggested_status: result.suggested_status,
           hasDraft: !!result.draft,
         },
       })
@@ -282,12 +278,14 @@ export async function runGhostTicketAction(ticketId, action) {
     }
 
     if (action === 'resolve_and_publish') {
-      const alreadyTerminal = ['resolved', 'closed'].includes(ticket.status)
-      // A ticket that was already closed stays closed — don't misreport it as resolved.
-      const finalStatus = alreadyTerminal ? ticket.status : 'resolved'
+      // Keep the legacy action name for callers, but publication cannot resolve
+      // a request. Resolution must already have independent support evidence.
+      if (!['resolved', 'closed'].includes(ticket.status)) {
+        throw new Error('Knowledge can only be published from resolved or closed support requests')
+      }
 
       const prompt = buildKnowledgeDraftPrompt({
-        ticket: { ...ticket, status: finalStatus },
+        ticket,
         conversation,
       })
       const parsed = await askAiJson(prompt)
@@ -297,27 +295,14 @@ export async function runGhostTicketAction(ticketId, action) {
       await insertKnowledgeNote(ticketId, draft)
       const articleId = await publishKnowledgeArticle(ticketId, draftId, draft)
 
-      // Generation and every knowledge write must succeed before an open
-      // request can be marked resolved. These writes are not a transaction:
-      // if this final update fails, the published knowledge remains available.
-      if (!alreadyTerminal) {
-        try {
-          await updateTicketStatus(ticketId, 'resolved')
-        } catch (error) {
-          throw new Error('The knowledge article was published, but the support request status could not be updated. Review the existing article and request before retrying.', { cause: error })
-        }
-      }
-
       const result = {
         success: true,
         action,
-        updatedStatus: finalStatus,
+        updatedStatus: ticket.status,
         draft,
         draftId,
         articleId,
-        message: alreadyTerminal
-          ? `Knowledge article published; ticket remains ${finalStatus}.`
-          : 'Ticket resolved and knowledge article published.',
+        message: `Knowledge article published; ticket remains ${ticket.status}.`,
       }
 
       await logGhostEvent({

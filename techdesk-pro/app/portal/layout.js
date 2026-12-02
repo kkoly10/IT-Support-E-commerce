@@ -11,13 +11,17 @@ import BrandMark from '../components/BrandMark'
 // effect re-ran every render and re-fetched the profile in a loop.
 const supabase = createClient()
 
+const SUPPORT_NAV = [
+  { label: 'Atlas & Support', href: '/portal/atlas', icon: '🧠' },
+  { label: 'Support Requests', href: '/portal/tickets', icon: '🎫' },
+]
+
 const ACTIVE_NAV = [
   { label: 'Dashboard', href: '/portal/dashboard', icon: '📊' },
+  ...SUPPORT_NAV,
   { label: 'Services', href: '/portal/services', icon: '🧩' },
   { label: 'Offer & Activation', href: '/portal/activation', icon: '✅' },
-  { label: 'Support Requests', href: '/portal/tickets', icon: '🎫' },
   { label: 'Website Monitoring', href: '/portal/health', icon: '🛡️' },
-  { label: 'Atlas Assistant', href: '/portal/atlas', icon: '🧠' },
   { label: 'Training', href: '/portal/training', icon: '🎓' },
   { label: 'Documents', href: '/portal/documents', icon: '📄' },
   { label: 'Contacts', href: '/portal/contacts', icon: '👥' },
@@ -36,7 +40,7 @@ const BREADCRUMB_LABELS = {
   activation: 'Offer & Activation',
   onboarding: 'Getting Started',
   health: 'Website Monitoring',
-  atlas: 'Atlas Assistant',
+  atlas: 'Atlas & Support',
   training: 'Training',
   documents: 'Documents',
   contacts: 'Contacts',
@@ -54,6 +58,7 @@ function buildNav(org) {
   if (clientStatus === 'lead') {
     return [
       { label: 'Overview', href: '/portal/dashboard', icon: '🏠' },
+      ...SUPPORT_NAV,
       { label: 'Services', href: '/portal/services', icon: '🧩' },
       { label: 'Offer & Activation', href: '/portal/activation', icon: '✅' },
       { label: 'Getting Started', href: '/portal/onboarding', icon: '🧭' },
@@ -64,6 +69,7 @@ function buildNav(org) {
   if (clientStatus === 'onboarding') {
     return [
       { label: 'Overview', href: '/portal/dashboard', icon: '🏠' },
+      ...SUPPORT_NAV,
       { label: 'Services', href: '/portal/services', icon: '🧩' },
       { label: 'Offer & Activation', href: '/portal/activation', icon: '✅' },
       { label: 'Getting Started', href: '/portal/onboarding', icon: '🧭' },
@@ -79,6 +85,7 @@ function buildNav(org) {
   if (clientStatus === 'paused' || clientStatus === 'former') {
     return [
       { label: 'Dashboard', href: '/portal/dashboard', icon: '📊' },
+      ...SUPPORT_NAV,
   { label: 'Services', href: '/portal/services', icon: '🧩' },
       { label: 'Documents', href: '/portal/documents', icon: '📄' },
       { label: 'Contacts', href: '/portal/contacts', icon: '👥' },

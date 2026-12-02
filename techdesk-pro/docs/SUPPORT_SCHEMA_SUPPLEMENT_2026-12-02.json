@@ -1,0 +1,1145 @@
+[
+  {
+    "supplemental_snapshot": {
+      "auth_triggers": null,
+      "enums": [
+        {
+          "labels": [
+            "new",
+            "contacted",
+            "qualified",
+            "converted",
+            "archived"
+          ],
+          "typname": "assessment_status"
+        },
+        {
+          "labels": [
+            "starter",
+            "growth",
+            "scale",
+            "custom",
+            "pending",
+            "founding",
+            "remote",
+            "managed",
+            "secure",
+            "one_time"
+          ],
+          "typname": "plan_tier"
+        },
+        {
+          "labels": [
+            "client",
+            "agent",
+            "system",
+            "ai"
+          ],
+          "typname": "sender_type"
+        },
+        {
+          "labels": [
+            "it_support",
+            "ecommerce",
+            "integration",
+            "document_processing",
+            "helpdesk",
+            "accounts_access",
+            "email_collaboration",
+            "microsoft_365",
+            "google_workspace",
+            "saas_admin",
+            "portal_account",
+            "billing_scope",
+            "device_guidance",
+            "other"
+          ],
+          "typname": "ticket_category"
+        },
+        {
+          "labels": [
+            "low",
+            "medium",
+            "high",
+            "urgent"
+          ],
+          "typname": "ticket_priority"
+        },
+        {
+          "labels": [
+            "open",
+            "in_progress",
+            "waiting_client",
+            "waiting_vendor",
+            "resolved",
+            "closed",
+            "waiting_on_client"
+          ],
+          "typname": "ticket_status"
+        },
+        {
+          "labels": [
+            "client",
+            "admin",
+            "super_admin"
+          ],
+          "typname": "user_role"
+        }
+      ],
+      "extra_columns": [
+        {
+          "column_default": "gen_random_uuid()",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "table_name": "access_requests",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "organization_id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "table_name": "access_requests",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "device_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "table_name": "access_requests",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "ticket_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "table_name": "access_requests",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "requested_by_user_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "table_name": "access_requests",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "approved_by_user_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "table_name": "access_requests",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": "'attended_remote'::text",
+          "column_name": "request_type",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "table_name": "access_requests",
+          "udt_name": "text"
+        },
+        {
+          "column_default": null,
+          "column_name": "reason",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "table_name": "access_requests",
+          "udt_name": "text"
+        },
+        {
+          "column_default": "'submitted'::text",
+          "column_name": "status",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "table_name": "access_requests",
+          "udt_name": "text"
+        },
+        {
+          "column_default": null,
+          "column_name": "expires_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "YES",
+          "table_name": "access_requests",
+          "udt_name": "timestamptz"
+        },
+        {
+          "column_default": null,
+          "column_name": "approved_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "YES",
+          "table_name": "access_requests",
+          "udt_name": "timestamptz"
+        },
+        {
+          "column_default": "now()",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "table_name": "access_requests",
+          "udt_name": "timestamptz"
+        },
+        {
+          "column_default": "now()",
+          "column_name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "table_name": "access_requests",
+          "udt_name": "timestamptz"
+        },
+        {
+          "column_default": "gen_random_uuid()",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "table_name": "audit_events",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "organization_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "table_name": "audit_events",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "device_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "table_name": "audit_events",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "ticket_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "table_name": "audit_events",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "remote_session_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "table_name": "audit_events",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "actor_user_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "table_name": "audit_events",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "event_type",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "table_name": "audit_events",
+          "udt_name": "text"
+        },
+        {
+          "column_default": "'info'::text",
+          "column_name": "severity",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "table_name": "audit_events",
+          "udt_name": "text"
+        },
+        {
+          "column_default": null,
+          "column_name": "message",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "table_name": "audit_events",
+          "udt_name": "text"
+        },
+        {
+          "column_default": "'{}'::jsonb",
+          "column_name": "metadata",
+          "data_type": "jsonb",
+          "is_nullable": "NO",
+          "table_name": "audit_events",
+          "udt_name": "jsonb"
+        },
+        {
+          "column_default": "now()",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "table_name": "audit_events",
+          "udt_name": "timestamptz"
+        },
+        {
+          "column_default": "gen_random_uuid()",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "table_name": "device_agents",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "organization_id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "table_name": "device_agents",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "device_id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "table_name": "device_agents",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "provider",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "table_name": "device_agents",
+          "udt_name": "text"
+        },
+        {
+          "column_default": null,
+          "column_name": "provider_device_id",
+          "data_type": "text",
+          "is_nullable": "YES",
+          "table_name": "device_agents",
+          "udt_name": "text"
+        },
+        {
+          "column_default": null,
+          "column_name": "provider_agent_id",
+          "data_type": "text",
+          "is_nullable": "YES",
+          "table_name": "device_agents",
+          "udt_name": "text"
+        },
+        {
+          "column_default": null,
+          "column_name": "mesh_node_id",
+          "data_type": "text",
+          "is_nullable": "YES",
+          "table_name": "device_agents",
+          "udt_name": "text"
+        },
+        {
+          "column_default": null,
+          "column_name": "agent_version",
+          "data_type": "text",
+          "is_nullable": "YES",
+          "table_name": "device_agents",
+          "udt_name": "text"
+        },
+        {
+          "column_default": "false",
+          "column_name": "online",
+          "data_type": "boolean",
+          "is_nullable": "NO",
+          "table_name": "device_agents",
+          "udt_name": "bool"
+        },
+        {
+          "column_default": null,
+          "column_name": "last_seen_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "YES",
+          "table_name": "device_agents",
+          "udt_name": "timestamptz"
+        },
+        {
+          "column_default": "'{}'::jsonb",
+          "column_name": "raw_inventory",
+          "data_type": "jsonb",
+          "is_nullable": "NO",
+          "table_name": "device_agents",
+          "udt_name": "jsonb"
+        },
+        {
+          "column_default": "now()",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "table_name": "device_agents",
+          "udt_name": "timestamptz"
+        },
+        {
+          "column_default": "now()",
+          "column_name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "table_name": "device_agents",
+          "udt_name": "timestamptz"
+        },
+        {
+          "column_default": "gen_random_uuid()",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "table_name": "remote_sessions",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "organization_id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "table_name": "remote_sessions",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "device_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "table_name": "remote_sessions",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "ticket_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "table_name": "remote_sessions",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "access_request_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "table_name": "remote_sessions",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": null,
+          "column_name": "started_by_user_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "table_name": "remote_sessions",
+          "udt_name": "uuid"
+        },
+        {
+          "column_default": "'mesh'::text",
+          "column_name": "provider",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "table_name": "remote_sessions",
+          "udt_name": "text"
+        },
+        {
+          "column_default": "'attended'::text",
+          "column_name": "session_mode",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "table_name": "remote_sessions",
+          "udt_name": "text"
+        },
+        {
+          "column_default": "'new_tab'::text",
+          "column_name": "launch_method",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "table_name": "remote_sessions",
+          "udt_name": "text"
+        },
+        {
+          "column_default": null,
+          "column_name": "provider_session_ref",
+          "data_type": "text",
+          "is_nullable": "YES",
+          "table_name": "remote_sessions",
+          "udt_name": "text"
+        },
+        {
+          "column_default": null,
+          "column_name": "provider_launch_url",
+          "data_type": "text",
+          "is_nullable": "YES",
+          "table_name": "remote_sessions",
+          "udt_name": "text"
+        },
+        {
+          "column_default": null,
+          "column_name": "reason",
+          "data_type": "text",
+          "is_nullable": "YES",
+          "table_name": "remote_sessions",
+          "udt_name": "text"
+        },
+        {
+          "column_default": null,
+          "column_name": "summary",
+          "data_type": "text",
+          "is_nullable": "YES",
+          "table_name": "remote_sessions",
+          "udt_name": "text"
+        },
+        {
+          "column_default": null,
+          "column_name": "outcome",
+          "data_type": "text",
+          "is_nullable": "YES",
+          "table_name": "remote_sessions",
+          "udt_name": "text"
+        },
+        {
+          "column_default": "now()",
+          "column_name": "started_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "table_name": "remote_sessions",
+          "udt_name": "timestamptz"
+        },
+        {
+          "column_default": null,
+          "column_name": "ended_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "YES",
+          "table_name": "remote_sessions",
+          "udt_name": "timestamptz"
+        },
+        {
+          "column_default": "now()",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "table_name": "remote_sessions",
+          "udt_name": "timestamptz"
+        },
+        {
+          "column_default": "now()",
+          "column_name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "table_name": "remote_sessions",
+          "udt_name": "timestamptz"
+        }
+      ],
+      "extra_policies": [
+        {
+          "cmd": "INSERT",
+          "permissive": "PERMISSIVE",
+          "policyname": "access_requests_insert_policy",
+          "qual": null,
+          "roles": [
+            "authenticated"
+          ],
+          "schemaname": "public",
+          "tablename": "access_requests",
+          "with_check": "(( SELECT is_admin() AS is_admin) OR ((organization_id = ( SELECT get_user_org_id() AS get_user_org_id)) AND (requested_by_user_id = ( SELECT auth.uid() AS uid)) AND (status = 'submitted'::text) AND (approved_by_user_id IS NULL) AND (approved_at IS NULL)))"
+        },
+        {
+          "cmd": "SELECT",
+          "permissive": "PERMISSIVE",
+          "policyname": "access_requests_select_policy",
+          "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND ((p.role = 'admin'::user_role) OR (p.organization_id = access_requests.organization_id)))))",
+          "roles": [
+            "public"
+          ],
+          "schemaname": "public",
+          "tablename": "access_requests",
+          "with_check": null
+        },
+        {
+          "cmd": "UPDATE",
+          "permissive": "PERMISSIVE",
+          "policyname": "access_requests_update_policy",
+          "qual": "( SELECT is_admin() AS is_admin)",
+          "roles": [
+            "authenticated"
+          ],
+          "schemaname": "public",
+          "tablename": "access_requests",
+          "with_check": "( SELECT is_admin() AS is_admin)"
+        },
+        {
+          "cmd": "INSERT",
+          "permissive": "PERMISSIVE",
+          "policyname": "audit_events_insert_policy",
+          "qual": null,
+          "roles": [
+            "public"
+          ],
+          "schemaname": "public",
+          "tablename": "audit_events",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND (p.role = 'admin'::user_role))))"
+        },
+        {
+          "cmd": "SELECT",
+          "permissive": "PERMISSIVE",
+          "policyname": "audit_events_select_policy",
+          "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND ((p.role = 'admin'::user_role) OR (p.organization_id = audit_events.organization_id)))))",
+          "roles": [
+            "public"
+          ],
+          "schemaname": "public",
+          "tablename": "audit_events",
+          "with_check": null
+        },
+        {
+          "cmd": "INSERT",
+          "permissive": "PERMISSIVE",
+          "policyname": "device_agents_insert_policy",
+          "qual": null,
+          "roles": [
+            "public"
+          ],
+          "schemaname": "public",
+          "tablename": "device_agents",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND (p.role = 'admin'::user_role))))"
+        },
+        {
+          "cmd": "SELECT",
+          "permissive": "PERMISSIVE",
+          "policyname": "device_agents_select_policy",
+          "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND ((p.role = 'admin'::user_role) OR (p.organization_id = device_agents.organization_id)))))",
+          "roles": [
+            "public"
+          ],
+          "schemaname": "public",
+          "tablename": "device_agents",
+          "with_check": null
+        },
+        {
+          "cmd": "UPDATE",
+          "permissive": "PERMISSIVE",
+          "policyname": "device_agents_update_policy",
+          "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND (p.role = 'admin'::user_role))))",
+          "roles": [
+            "public"
+          ],
+          "schemaname": "public",
+          "tablename": "device_agents",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND (p.role = 'admin'::user_role))))"
+        },
+        {
+          "cmd": "INSERT",
+          "permissive": "PERMISSIVE",
+          "policyname": "remote_sessions_insert_policy",
+          "qual": null,
+          "roles": [
+            "public"
+          ],
+          "schemaname": "public",
+          "tablename": "remote_sessions",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND ((p.role = 'admin'::user_role) OR (p.organization_id = remote_sessions.organization_id)))))"
+        },
+        {
+          "cmd": "SELECT",
+          "permissive": "PERMISSIVE",
+          "policyname": "remote_sessions_select_policy",
+          "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND ((p.role = 'admin'::user_role) OR (p.organization_id = remote_sessions.organization_id)))))",
+          "roles": [
+            "public"
+          ],
+          "schemaname": "public",
+          "tablename": "remote_sessions",
+          "with_check": null
+        },
+        {
+          "cmd": "UPDATE",
+          "permissive": "PERMISSIVE",
+          "policyname": "remote_sessions_update_policy",
+          "qual": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND ((p.role = 'admin'::user_role) OR (p.organization_id = remote_sessions.organization_id)))))",
+          "roles": [
+            "public"
+          ],
+          "schemaname": "public",
+          "tablename": "remote_sessions",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND ((p.role = 'admin'::user_role) OR (p.organization_id = remote_sessions.organization_id)))))"
+        }
+      ],
+      "functions": [
+        {
+          "acl": [
+            "postgres=X/postgres",
+            "service_role=X/postgres"
+          ],
+          "args": "",
+          "config": [
+            "search_path=public"
+          ],
+          "definition": "CREATE OR REPLACE FUNCTION public.increment_ticket_count()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\nBEGIN\r\n  UPDATE organizations\r\n  SET tickets_used_this_month = tickets_used_this_month + 1\r\n  WHERE id = NEW.organization_id;\r\n  RETURN NEW;\r\nEND;\r\n$function$\n",
+          "name": "increment_ticket_count",
+          "security_definer": true
+        },
+        {
+          "acl": [
+            "postgres=X/postgres",
+            "service_role=X/postgres"
+          ],
+          "args": "",
+          "config": [
+            "search_path=public"
+          ],
+          "definition": "CREATE OR REPLACE FUNCTION public.profiles_block_privilege_escalation()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  caller_is_admin boolean;\r\nbegin\r\n  -- Service-role writes set auth.uid() to NULL \u2014 let them through.\r\n  if auth.uid() is null then\r\n    return new;\r\n  end if;\r\n\r\n  select role = 'admin' into caller_is_admin\r\n  from public.profiles\r\n  where id = auth.uid();\r\n\r\n  if coalesce(caller_is_admin, false) = false then\r\n    if new.role is distinct from old.role then\r\n      raise exception 'Only admins can change profile.role';\r\n    end if;\r\n    if new.organization_id is distinct from old.organization_id then\r\n      raise exception 'Only admins can change profile.organization_id';\r\n    end if;\r\n  end if;\r\n\r\n  return new;\r\nend;\r\n$function$\n",
+          "name": "profiles_block_privilege_escalation",
+          "security_definer": true
+        },
+        {
+          "acl": [
+            "postgres=X/postgres",
+            "authenticated=X/postgres",
+            "service_role=X/postgres"
+          ],
+          "args": "",
+          "config": [
+            "search_path=public"
+          ],
+          "definition": "CREATE OR REPLACE FUNCTION public.is_admin()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  select coalesce(\n    (select role in ('admin'::user_role, 'super_admin'::user_role)\n       from public.profiles where id = auth.uid()),\n    false\n  );\n$function$\n",
+          "name": "is_admin",
+          "security_definer": true
+        },
+        {
+          "acl": [
+            "postgres=X/postgres",
+            "authenticated=X/postgres",
+            "service_role=X/postgres"
+          ],
+          "args": "sender_id uuid",
+          "config": [
+            "search_path=public"
+          ],
+          "definition": "CREATE OR REPLACE FUNCTION public.is_visible_message_sender(sender_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  select exists (\n    select 1\n    from public.ticket_messages tm\n    join public.tickets t on t.id = tm.ticket_id\n    where tm.sender_id = sender_id\n      and t.organization_id = (\n        select organization_id from public.profiles where id = auth.uid()\n      )\n  );\n$function$\n",
+          "name": "is_visible_message_sender",
+          "security_definer": true
+        },
+        {
+          "acl": [
+            "postgres=X/postgres",
+            "authenticated=X/postgres",
+            "service_role=X/postgres"
+          ],
+          "args": "",
+          "config": [
+            "search_path=\"\""
+          ],
+          "definition": "CREATE OR REPLACE FUNCTION public.get_user_org_id()\n RETURNS uuid\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select organization_id from public.profiles where id = auth.uid()\n$function$\n",
+          "name": "get_user_org_id",
+          "security_definer": true
+        },
+        {
+          "acl": [
+            "postgres=X/postgres",
+            "authenticated=X/postgres",
+            "service_role=X/postgres"
+          ],
+          "args": "",
+          "config": [
+            "search_path=\"\""
+          ],
+          "definition": "CREATE OR REPLACE FUNCTION public.get_user_role()\n RETURNS user_role\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select role from public.profiles where id = auth.uid()\n$function$\n",
+          "name": "get_user_role",
+          "security_definer": true
+        }
+      ],
+      "indexes": [
+        {
+          "indexdef": "CREATE UNIQUE INDEX access_requests_pkey ON public.access_requests USING btree (id)",
+          "indexname": "access_requests_pkey",
+          "tablename": "access_requests"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_access_requests_org ON public.access_requests USING btree (organization_id)",
+          "indexname": "idx_access_requests_org",
+          "tablename": "access_requests"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_access_requests_device ON public.access_requests USING btree (device_id)",
+          "indexname": "idx_access_requests_device",
+          "tablename": "access_requests"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_access_requests_status ON public.access_requests USING btree (status)",
+          "indexname": "idx_access_requests_status",
+          "tablename": "access_requests"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_access_requests_created_at ON public.access_requests USING btree (created_at DESC)",
+          "indexname": "idx_access_requests_created_at",
+          "tablename": "access_requests"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX audit_events_pkey ON public.audit_events USING btree (id)",
+          "indexname": "audit_events_pkey",
+          "tablename": "audit_events"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_audit_events_org ON public.audit_events USING btree (organization_id)",
+          "indexname": "idx_audit_events_org",
+          "tablename": "audit_events"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_audit_events_device ON public.audit_events USING btree (device_id)",
+          "indexname": "idx_audit_events_device",
+          "tablename": "audit_events"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_audit_events_ticket ON public.audit_events USING btree (ticket_id)",
+          "indexname": "idx_audit_events_ticket",
+          "tablename": "audit_events"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_audit_events_created_at ON public.audit_events USING btree (created_at DESC)",
+          "indexname": "idx_audit_events_created_at",
+          "tablename": "audit_events"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_audit_events_event_type ON public.audit_events USING btree (event_type)",
+          "indexname": "idx_audit_events_event_type",
+          "tablename": "audit_events"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX device_agents_pkey ON public.device_agents USING btree (id)",
+          "indexname": "device_agents_pkey",
+          "tablename": "device_agents"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX idx_device_agents_provider_unique ON public.device_agents USING btree (device_id, provider)",
+          "indexname": "idx_device_agents_provider_unique",
+          "tablename": "device_agents"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_device_agents_org ON public.device_agents USING btree (organization_id)",
+          "indexname": "idx_device_agents_org",
+          "tablename": "device_agents"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_device_agents_provider_device_id ON public.device_agents USING btree (provider, provider_device_id)",
+          "indexname": "idx_device_agents_provider_device_id",
+          "tablename": "device_agents"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_device_agents_mesh_node_id ON public.device_agents USING btree (mesh_node_id)",
+          "indexname": "idx_device_agents_mesh_node_id",
+          "tablename": "device_agents"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX devices_pkey ON public.devices USING btree (id)",
+          "indexname": "devices_pkey",
+          "tablename": "devices"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_devices_org ON public.devices USING btree (organization_id)",
+          "indexname": "idx_devices_org",
+          "tablename": "devices"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_devices_support_status ON public.devices USING btree (support_status)",
+          "indexname": "idx_devices_support_status",
+          "tablename": "devices"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_devices_last_seen ON public.devices USING btree (last_seen_at DESC)",
+          "indexname": "idx_devices_last_seen",
+          "tablename": "devices"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)",
+          "indexname": "profiles_pkey",
+          "tablename": "profiles"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_profiles_org ON public.profiles USING btree (organization_id)",
+          "indexname": "idx_profiles_org",
+          "tablename": "profiles"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX remote_sessions_pkey ON public.remote_sessions USING btree (id)",
+          "indexname": "remote_sessions_pkey",
+          "tablename": "remote_sessions"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_remote_sessions_org ON public.remote_sessions USING btree (organization_id)",
+          "indexname": "idx_remote_sessions_org",
+          "tablename": "remote_sessions"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_remote_sessions_device ON public.remote_sessions USING btree (device_id)",
+          "indexname": "idx_remote_sessions_device",
+          "tablename": "remote_sessions"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_remote_sessions_ticket ON public.remote_sessions USING btree (ticket_id)",
+          "indexname": "idx_remote_sessions_ticket",
+          "tablename": "remote_sessions"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_remote_sessions_started_at ON public.remote_sessions USING btree (started_at DESC)",
+          "indexname": "idx_remote_sessions_started_at",
+          "tablename": "remote_sessions"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX service_orders_pkey ON public.service_orders USING btree (id)",
+          "indexname": "service_orders_pkey",
+          "tablename": "service_orders"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX service_orders_one_current_per_org ON public.service_orders USING btree (organization_id) WHERE (status = ANY (ARRAY['offered'::text, 'accepted'::text, 'onboarding'::text, 'active'::text]))",
+          "indexname": "service_orders_one_current_per_org",
+          "tablename": "service_orders"
+        },
+        {
+          "indexdef": "CREATE INDEX service_orders_org_history ON public.service_orders USING btree (organization_id, offered_at DESC)",
+          "indexname": "service_orders_org_history",
+          "tablename": "service_orders"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX ticket_messages_pkey ON public.ticket_messages USING btree (id)",
+          "indexname": "ticket_messages_pkey",
+          "tablename": "ticket_messages"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_ticket_messages_ticket ON public.ticket_messages USING btree (ticket_id)",
+          "indexname": "idx_ticket_messages_ticket",
+          "tablename": "ticket_messages"
+        },
+        {
+          "indexdef": "CREATE INDEX ticket_messages_sender_id_idx ON public.ticket_messages USING btree (sender_id)",
+          "indexname": "ticket_messages_sender_id_idx",
+          "tablename": "ticket_messages"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_ticket_messages_ticket_created_at ON public.ticket_messages USING btree (ticket_id, created_at)",
+          "indexname": "idx_ticket_messages_ticket_created_at",
+          "tablename": "ticket_messages"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX tickets_pkey ON public.tickets USING btree (id)",
+          "indexname": "tickets_pkey",
+          "tablename": "tickets"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX tickets_ticket_number_key ON public.tickets USING btree (ticket_number)",
+          "indexname": "tickets_ticket_number_key",
+          "tablename": "tickets"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_tickets_org ON public.tickets USING btree (organization_id)",
+          "indexname": "idx_tickets_org",
+          "tablename": "tickets"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_tickets_status ON public.tickets USING btree (status)",
+          "indexname": "idx_tickets_status",
+          "tablename": "tickets"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_tickets_assigned ON public.tickets USING btree (assigned_to)",
+          "indexname": "idx_tickets_assigned",
+          "tablename": "tickets"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_tickets_created ON public.tickets USING btree (created_at DESC)",
+          "indexname": "idx_tickets_created",
+          "tablename": "tickets"
+        },
+        {
+          "indexdef": "CREATE INDEX tickets_created_by_idx ON public.tickets USING btree (created_by)",
+          "indexname": "tickets_created_by_idx",
+          "tablename": "tickets"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_tickets_ai_category ON public.tickets USING btree (ai_category)",
+          "indexname": "idx_tickets_ai_category",
+          "tablename": "tickets"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_tickets_ai_can_auto_resolve ON public.tickets USING btree (ai_can_auto_resolve)",
+          "indexname": "idx_tickets_ai_can_auto_resolve",
+          "tablename": "tickets"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_tickets_ai_project_flag ON public.tickets USING btree (ai_project_flag)",
+          "indexname": "idx_tickets_ai_project_flag",
+          "tablename": "tickets"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_tickets_ai_escalation_needed ON public.tickets USING btree (ai_escalation_needed)",
+          "indexname": "idx_tickets_ai_escalation_needed",
+          "tablename": "tickets"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_tickets_org_created_at ON public.tickets USING btree (organization_id, created_at DESC)",
+          "indexname": "idx_tickets_org_created_at",
+          "tablename": "tickets"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_tickets_priority ON public.tickets USING btree (priority)",
+          "indexname": "idx_tickets_priority",
+          "tablename": "tickets"
+        }
+      ],
+      "rls": [
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "connected_integrations"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "profiles"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "ticket_messages"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "ticket_attachments"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "tickets"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "service_orders"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "knowledge_articles"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "activity_log"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "checkins"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "monthly_reports"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "document_jobs"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "training_courses"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "training_progress"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "ticket_ratings"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "training_assignments"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "training_assignment_status"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "ghost_activity_logs"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "agreement_signatures"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "kb_sop_drafts"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "kb_articles"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "assessment_submissions"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "organization_contacts"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "organization_documents"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "onboarding_tasks"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "organization_access_requests"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "organizations"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "devices"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "device_agents"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "access_requests"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "remote_sessions"
+        },
+        {
+          "enabled": true,
+          "forced": false,
+          "table": "audit_events"
+        }
+      ]
+    }
+  }
+]

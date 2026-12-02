@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { createBrowserClient } from '@supabase/ssr'
 import { CATEGORY_LABELS, STATUS_COLORS, STATUS_LABELS, toLabel } from '../../../../lib/support-ui'
+import { readSupportState, submitSupportCommand, supportRequest, supportStorage, writeSupportState } from '../../../../lib/support-thread-client.mjs'
+import TechnicianActivity from '../../../components/support/TechnicianActivity'
 
 const supabase = createBrowserClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -68,6 +70,16 @@ export default function AdminTicketDetail() {
 
   const [status, setStatus] = useState('open')
   const [priority, setPriority] = useState('medium')
+  const [supportSnapshot, setSupportSnapshot] = useState(null)
+  const [deliveryError, setDeliveryError] = useState('')
+  const [controlError, setControlError] = useState('')
+  const [resolutionNote, setResolutionNote] = useState('')
+  const [replyUnconfirmed, setReplyUnconfirmed] = useState(false)
+  const [noteUnconfirmed, setNoteUnconfirmed] = useState(false)
+  const [pendingStaffAction, setPendingStaffAction] = useState(null)
+  const mutationRef = useRef(false)
+  const staffKey = kind => `kocre:support:${currentUser?.id}:ticket-${id}:staff-${kind}`
+
 
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
@@ -129,9 +141,57 @@ export default function AdminTicketDetail() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
+  useEffect(() => {
+    if (!currentUser?.id) return
+    const storage = supportStorage()
+    const savedReply = readSupportState(storage, staffKey('reply'))
+    const savedNote = readSupportState(storage, staffKey('note'))
+    setReply(savedReply?.payload?.message || readSupportState(storage, staffKey('reply-draft'))?.message || '')
+    setInternalNote(savedNote?.payload?.message || readSupportState(storage, staffKey('note-draft'))?.message || '')
+    setReplyUnconfirmed(Boolean(savedReply)); setNoteUnconfirmed(Boolean(savedNote))
+    setPendingStaffAction(readSupportState(storage, staffKey('control')))
+  }, [currentUser?.id, id])
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden) loadSupportSnapshot().catch(() => {})
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [id])
+
+  async function loadSupportSnapshot() {
+    const data = await supportRequest(`/api/support/tickets/${id}`)
+    setSupportSnapshot(data)
+    if (data.ticket?.status) setStatus(data.ticket.status)
+    if (data.ticket?.priority) setPriority(data.ticket.priority)
+    return data
+  }
+
+  async function staffAction(action, details = {}, restored = null) {
+    if (!currentUser || mutationRef.current) return false
+    mutationRef.current = true; setUpdating(true); setControlError('')
+    try {
+      const current = await loadSupportSnapshot()
+      const result = await submitSupportCommand({
+        storage: supportStorage(), key: staffKey('control'),
+        path: `/api/support/conversations/${current.conversation.id}/actions`,
+        payload: restored?.payload || { action, expectedRevision: current.conversation.revision, ...details },
+        signal: AbortSignal.timeout(30000),
+      })
+      setSupportSnapshot(result); setPendingStaffAction(null)
+      if (result.ticket?.status) setStatus(result.ticket.status)
+      if (result.ticket?.priority) setPriority(result.ticket.priority)
+      Promise.all([loadTicket(), loadMessages(), loadSupportSnapshot()]).catch(() => setControlError('The action was saved, but the latest view could not refresh. Reload to see the recorded result.'))
+      return true
+    } catch (err) {
+      setControlError(err.message); setPendingStaffAction(readSupportState(supportStorage(), staffKey('control')))
+      return false
+    } finally { mutationRef.current = false; setUpdating(false) }
+  }
+
   async function loadAll() {
     setLoading(true)
-    await Promise.all([loadCurrentUser(), loadTicket(), loadMessages(), loadKnowledgeState()])
+    await Promise.all([loadCurrentUser(), loadTicket(), loadMessages(), loadKnowledgeState(), loadSupportSnapshot().catch(err => setControlError(err.message))])
     await loadGhostContext()
     setLoading(false)
   }
@@ -272,6 +332,7 @@ export default function AdminTicketDetail() {
   }
 
   async function handleGhostAdmin() {
+    if (replyUnconfirmed) { setDeliveryError('Confirm delivery of the saved reply before preparing another draft.'); return }
     setGhostLoading(true)
     setGhostData(null)
 
@@ -321,116 +382,53 @@ export default function AdminTicketDetail() {
     }
   }
 
-  async function handleReply(e) {
-    e.preventDefault()
-    if (!reply.trim() || !currentUser) return
-
-    setSending(true)
+  async function sendStaffMessage(kind) {
+    if (!currentUser || mutationRef.current) return
+    const internal = kind === 'note'
+    const message = internal ? internalNote : reply
+    if (!message.trim()) return
+    mutationRef.current = true; setDeliveryError('')
+    if (internal) setSavingNote(true); else setSending(true)
     try {
-      const { error } = await supabase.from('ticket_messages').insert({
-        ticket_id: id,
-        sender_id: currentUser.id,
-        sender_type: 'agent',
-        body: reply.trim(),
+      const pending = readSupportState(supportStorage(), staffKey(kind))
+      const current = await loadSupportSnapshot()
+      const result = await submitSupportCommand({
+        storage: supportStorage(), key: staffKey(kind), path: '/api/support/messages', idField: 'clientMessageId',
+        payload: pending?.payload || {
+          conversationId: current.conversation.id, ticketId: id, message: message.trim(),
+          internalNote: internal, requestedAction: null, deviceId: null,
+        },
+        validateReceipt: receipt => Boolean(receipt.acceptedMessage?.id),
+        signal: AbortSignal.timeout(30000),
       })
-
-      if (error) throw error
-
-      setReply('')
-      setShowCoach(false)
-      setGhostData(null)
-      setGhostActionMessage('')
-
-      if (status === 'open') {
-        await handleStatusChange('in_progress', false)
-      }
-
-      await Promise.all([loadMessages(), loadGhostContext()])
+      setSupportSnapshot(result)
+      writeSupportState(supportStorage(), staffKey(`${kind}-draft`), null)
+      if (internal) { setInternalNote(''); setNoteUnconfirmed(false) }
+      else { setReply(''); setReplyUnconfirmed(false); setShowCoach(false); setGhostData(null); setGhostActionMessage('') }
+      // These refreshes follow an acknowledged save; their failure cannot
+      // change the delivery result or restore a message for duplicate sending.
+      Promise.all([loadMessages(), loadTicket(), loadSupportSnapshot(), loadGhostContext()]).catch(() => {})
     } catch (err) {
-      console.error('Send reply error:', err)
-      alert('Failed to send reply')
+      setDeliveryError(err.message)
+      if (internal) setNoteUnconfirmed(Boolean(readSupportState(supportStorage(), staffKey(kind))))
+      else setReplyUnconfirmed(Boolean(readSupportState(supportStorage(), staffKey(kind))))
     } finally {
-      setSending(false)
+      mutationRef.current = false
+      if (internal) setSavingNote(false); else setSending(false)
     }
   }
 
-  async function handleSaveInternalNote(e) {
-    e.preventDefault()
-    if (!internalNote.trim() || !currentUser) return
+  async function handleReply(e) { e.preventDefault(); await sendStaffMessage('reply') }
+  async function handleSaveInternalNote(e) { e.preventDefault(); await sendStaffMessage('note') }
 
-    setSavingNote(true)
-    try {
-      const { error } = await supabase.from('ticket_messages').insert({
-        ticket_id: id,
-        sender_id: currentUser.id,
-        sender_type: 'agent',
-        body: internalNote.trim(),
-        is_internal_note: true,
-      })
-
-      if (error) throw error
-
-      setInternalNote('')
-      await Promise.all([loadMessages(), loadGhostContext()])
-    } catch (err) {
-      console.error('Internal note error:', err)
-      alert('Failed to save internal note')
-    } finally {
-      setSavingNote(false)
-    }
+  async function handleStatusChange(newStatus) {
+    return staffAction('set_status', {
+      status: newStatus,
+      ...(['resolved', 'closed'].includes(newStatus) ? { resolutionNote: resolutionNote.trim() } : {}),
+    })
   }
-
-  async function handleStatusChange(newStatus, showAlert = true) {
-    setUpdating(true)
-    try {
-      const { error } = await supabase.from('tickets').update({ status: newStatus }).eq('id', id)
-      if (error) throw error
-
-      setStatus(newStatus)
-      setTicket((prev) => ({ ...prev, status: newStatus }))
-      await loadGhostContext()
-    } catch (err) {
-      console.error('Status update error:', err)
-      if (showAlert) alert('Failed to update status')
-    } finally {
-      setUpdating(false)
-    }
-  }
-
-  async function handlePriorityChange(newPriority) {
-    setUpdating(true)
-    try {
-      const { error } = await supabase.from('tickets').update({ priority: newPriority }).eq('id', id)
-      if (error) throw error
-
-      setPriority(newPriority)
-      setTicket((prev) => ({ ...prev, priority: newPriority }))
-      await loadGhostContext()
-    } catch (err) {
-      console.error('Priority update error:', err)
-      alert('Failed to update priority')
-    } finally {
-      setUpdating(false)
-    }
-  }
-
-  async function handleAssignToMe() {
-    if (!currentUser) return
-
-    setUpdating(true)
-    try {
-      const { error } = await supabase.from('tickets').update({ assigned_to: currentUser.id }).eq('id', id)
-      if (error) throw error
-
-      setTicket((prev) => ({ ...prev, assigned_to: currentUser.id }))
-      await loadGhostContext()
-    } catch (err) {
-      console.error('Assign error:', err)
-      alert('Failed to assign ticket')
-    } finally {
-      setUpdating(false)
-    }
-  }
+  async function handlePriorityChange(newPriority) { await staffAction('set_priority', { priority: newPriority }) }
+  async function handleAssignToMe() { await staffAction('takeover') }
 
   async function handleGenerateKBDraft() {
     setKbDraftLoading(true)
@@ -458,11 +456,8 @@ export default function AdminTicketDetail() {
     setResolveAndDraftLoading(true)
     try {
       if (status !== 'resolved' && status !== 'closed') {
-        const { error } = await supabase.from('tickets').update({ status: 'resolved' }).eq('id', id)
-        if (error) throw error
-
-        setStatus('resolved')
-        setTicket((prev) => ({ ...prev, status: 'resolved' }))
+        const recorded = await handleStatusChange('resolved')
+        if (!recorded) return
       }
 
       const response = await fetch('/api/ai/generate-kb-draft', {
@@ -485,6 +480,10 @@ export default function AdminTicketDetail() {
   }
 
   async function handlePublishKBDraft() {
+    if (!['resolved', 'closed'].includes(status)) {
+      setControlError('Record the verified resolution before publishing resolution knowledge.')
+      return
+    }
     if (!kbDraftRecord?.id) {
       alert('Generate a KB/SOP draft first.')
       return
@@ -512,6 +511,7 @@ export default function AdminTicketDetail() {
   }
 
   async function handleGhostAction(action) {
+    if (replyUnconfirmed) { setDeliveryError('Confirm delivery of the saved reply before preparing another draft.'); return }
     setGhostActionLoading(true)
     setLastGhostAction(action)
     setGhostActionMessage('')
@@ -526,7 +526,7 @@ export default function AdminTicketDetail() {
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Ghost action failed')
 
-      if (data.draft) {
+      if (typeof data.draft === 'string' && data.draft.trim()) {
         setReply(data.draft)
       }
 
@@ -550,6 +550,7 @@ export default function AdminTicketDetail() {
   }
 
   async function handleGenerateFollowUpDraft(draftType) {
+    if (replyUnconfirmed) { setDeliveryError('Confirm delivery of the saved reply before preparing another draft.'); return }
     setFollowUpLoading(true)
     setLastFollowUpType(draftType)
 
@@ -563,7 +564,7 @@ export default function AdminTicketDetail() {
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Failed to generate follow-up draft')
 
-      if (data.draft) {
+      if (typeof data.draft === 'string' && data.draft.trim()) {
         setReply(data.draft)
       }
 
@@ -718,7 +719,7 @@ export default function AdminTicketDetail() {
                 >
                   {ghostActionLoading && lastGhostAction === 'waiting_on_client_followup'
                     ? 'Preparing...'
-                    : 'Mark Waiting + Draft Follow-Up'}
+                    : 'Draft Client Follow-Up'}
                 </button>
 
                 <button
@@ -729,18 +730,19 @@ export default function AdminTicketDetail() {
                 >
                   {ghostActionLoading && lastGhostAction === 'request_access_details'
                     ? 'Preparing...'
-                    : 'Request Access / Missing Details'}
+                    : 'Draft Access / Missing Details Request'}
                 </button>
 
                 <button
                   type="button"
                   className="admin-btn-small"
                   onClick={() => handleGhostAction('resolve_and_publish')}
-                  disabled={ghostActionLoading}
+                  disabled={ghostActionLoading || !['resolved', 'closed'].includes(status)}
+                  title={['resolved', 'closed'].includes(status) ? 'Publish documented resolution knowledge' : 'Record a resolution with evidence before publishing knowledge'}
                 >
                   {ghostActionLoading && lastGhostAction === 'resolve_and_publish'
-                    ? 'Resolving...'
-                    : 'Resolve + Publish Knowledge'}
+                    ? 'Publishing...'
+                    : 'Publish resolution knowledge'}
                 </button>
               </div>
 
@@ -1140,6 +1142,7 @@ export default function AdminTicketDetail() {
 
             <div className="dashboard-section-header" style={{ marginBottom: 10 }}>
               <h2>Client conversation</h2>
+              {deliveryError && <p role="alert" style={{ fontSize: '.82rem', color: '#b42318', lineHeight: 1.5 }}>{deliveryError}</p>}
             </div>
 
             <div className="admin-messages">
@@ -1168,12 +1171,13 @@ export default function AdminTicketDetail() {
               <div ref={messagesEndRef} />
             </div>
 
-            {status !== 'closed' && (
+            {ticket && (
               <div className="admin-reply-box" style={{ marginTop: 16 }}>
                 <form onSubmit={handleReply}>
                   <textarea
                     value={reply}
-                    onChange={(e) => setReply(e.target.value)}
+                    disabled={sending || replyUnconfirmed}
+                    onChange={(e) => { setReply(e.target.value); writeSupportState(supportStorage(), staffKey('reply-draft'), { message: e.target.value }) }}
                     placeholder="Send a clear update to the client. Tip: use Ghost actions, follow-up drafts, or Ghost Admin + Coach."
                     rows={4}
                     className="admin-reply-input"
@@ -1220,7 +1224,7 @@ export default function AdminTicketDetail() {
 
                   <div className="admin-reply-actions">
                     <button type="submit" className="admin-btn-primary" disabled={sending || !reply.trim()}>
-                      {sending ? 'Sending...' : 'Send Reply'}
+                      {sending ? 'Saving...' : replyUnconfirmed ? 'Retry saved reply safely' : 'Send reply & take over'}
                     </button>
 
                     {status !== 'resolved' && (
@@ -1242,14 +1246,15 @@ export default function AdminTicketDetail() {
             <form onSubmit={handleSaveInternalNote} style={{ marginBottom: 14 }}>
               <textarea
                 value={internalNote}
-                onChange={(e) => setInternalNote(e.target.value)}
+                disabled={savingNote || noteUnconfirmed}
+                onChange={(e) => { setInternalNote(e.target.value); writeSupportState(supportStorage(), staffKey('note-draft'), { message: e.target.value }) }}
                 placeholder="Capture internal context, handoff notes, blockers, or risks."
                 rows={3}
                 className="admin-reply-input"
               />
               <div className="admin-reply-actions">
                 <button type="submit" className="admin-btn-small" disabled={savingNote || !internalNote.trim()}>
-                  {savingNote ? 'Saving...' : 'Add Internal Note'}
+                  {savingNote ? 'Saving...' : noteUnconfirmed ? 'Retry saved note safely' : 'Add Internal Note'}
                 </button>
               </div>
             </form>
@@ -1276,6 +1281,21 @@ export default function AdminTicketDetail() {
         <div className="admin-ticket-sidebar">
           <div className="admin-card">
             <h4 className="admin-card-section-title">Request controls</h4>
+            <div style={{ padding: 12, background: '#f4f8f6', border: '1px solid #dbe7df', borderRadius: 8, marginBottom: 14 }}>
+              <strong style={{ fontSize: '.85rem' }}>{!supportSnapshot?.conversation ? 'Ownership unavailable' : supportSnapshot.conversation.controlMode === 'human' ? 'Human handling' : 'AI handling'}</strong>
+              <p style={{ fontSize: '.78rem', lineHeight: 1.5, color: 'var(--ink-muted)', margin: '6px 0 10px' }}>{supportSnapshot?.work?.customerSummary || 'Take over to own the conversation and stop new AI actions. A public reply also takes over.'}</p>
+              <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                <button type="button" className="admin-btn-small" disabled={updating || !supportSnapshot?.conversation} onClick={handleAssignToMe}>Take over</button>
+                {supportSnapshot?.conversation?.controlMode === 'human' && <button type="button" className="admin-btn-small" disabled={updating} onClick={() => staffAction('return_to_ai')}>Return to AI</button>}
+              </div>
+            </div>
+            {controlError && <p role="alert" style={{ fontSize: '.8rem', color: '#b42318', lineHeight: 1.5 }}>{controlError}</p>}
+            {pendingStaffAction && <button type="button" className="admin-btn-small" disabled={updating} onClick={() => staffAction(pendingStaffAction.payload.action, {}, pendingStaffAction)}>Retry saved control action</button>}
+            <label style={{ display: 'grid', gap: 6, marginBottom: 14, fontSize: '.78rem', color: 'var(--ink-muted)' }}>
+              Resolution evidence
+              <textarea value={resolutionNote} onChange={e => setResolutionNote(e.target.value)} rows={3} className="admin-reply-input" placeholder="What was changed, what was checked, and the observed result." />
+              <span>Required when resolving or closing unless a verified outcome is already recorded.</span>
+            </label>
 
             <div className="admin-detail-row">
               <span className="admin-detail-label">Status</span>
@@ -1312,6 +1332,8 @@ export default function AdminTicketDetail() {
             </div>
           </div>
 
+          <TechnicianActivity ticketId={id} />
+
           <div className="admin-card" style={{ marginTop: 16 }}>
             <h4 className="admin-card-section-title">Knowledge workflow</h4>
 
@@ -1330,7 +1352,7 @@ export default function AdminTicketDetail() {
                 <a href={`/admin/kb/${kbDraftRecord.id}`} className="admin-btn-small">
                   Open Draft
                 </a>
-                <button type="button" className="admin-btn-small" onClick={handlePublishKBDraft} disabled={publishLoading}>
+                <button type="button" className="admin-btn-small" onClick={handlePublishKBDraft} disabled={publishLoading || !['resolved', 'closed'].includes(status)} title={!['resolved', 'closed'].includes(status) ? 'Record the verified resolution before publishing knowledge.' : undefined}>
                   {publishLoading ? 'Publishing...' : publishedArticle ? 'Update Article' : 'Publish Draft'}
                 </button>
               </div>

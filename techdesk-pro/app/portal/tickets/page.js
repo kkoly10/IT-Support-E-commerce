@@ -174,7 +174,7 @@ export default function TicketsPage() {
       <div className="tickets-filters">
         <input
           type="text"
-          placeholder="Search by subject, ticket #, category, AI triage..."
+          placeholder="Search by subject, ticket #, or category..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="tickets-search"
@@ -212,10 +212,10 @@ export default function TicketsPage() {
           <p>
             {searchQuery || statusFilter !== 'all' || categoryFilter !== 'all'
               ? 'No support requests matched your current filters.'
-              : 'No support requests yet. Create your first request.'}
+              : 'No support requests yet. Tell Atlas what you need help with.'}
           </p>
-          <a href="/portal/tickets/new" className="dashboard-empty-cta">
-            Create Request →
+          <a href="/portal/atlas" className="dashboard-empty-cta">
+            Ask Atlas →
           </a>
         </div>
       ) : (
@@ -233,25 +233,6 @@ export default function TicketsPage() {
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                   <span className="ticket-platform">Category: {humanize(ticket.category, CATEGORY_LABELS)}</span>
 
-                  <span className="ticket-platform">
-                    AI: {ticket.ai_category ? humanize(ticket.ai_category, CATEGORY_LABELS) : 'Not triaged'}
-                  </span>
-
-                  {typeof ticket.ai_confidence === 'number' && (
-                    <span className="ticket-platform">Confidence: {Math.round(ticket.ai_confidence * 100)}%</span>
-                  )}
-
-                  {ticket.ai_can_auto_resolve === true && (
-                    <span className="ticket-status" style={{ background: '#10b98120', color: '#10b981' }}>
-                      Auto-resolve eligible
-                    </span>
-                  )}
-
-                  {ticket.ai_escalation_needed === true && (
-                    <span className="ticket-status" style={{ background: '#ef444420', color: '#ef4444' }}>
-                      Escalation needed
-                    </span>
-                  )}
                 </div>
               </div>
 

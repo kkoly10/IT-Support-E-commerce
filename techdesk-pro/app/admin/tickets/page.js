@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { createBrowserClient } from '@supabase/ssr'
 import {
@@ -9,6 +9,7 @@ import {
   STATUS_LABELS as SUPPORT_STATUS_LABELS,
   toLabel,
 } from '../../../lib/support-ui'
+import { readSupportState, submitSupportBatch, supportStorage } from '../../../lib/support-thread-client.mjs'
 
 const supabase = createBrowserClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -71,6 +72,25 @@ function AdminTicketsContent() {
   const [priorityFilter, setPriorityFilter] = useState(searchParams.get('priority') || 'all')
   const [selectedIds, setSelectedIds] = useState([])
   const [batchMessage, setBatchMessage] = useState('')
+  const [batchError, setBatchError] = useState('')
+  const [batchResults, setBatchResults] = useState([])
+  const [batchUserId, setBatchUserId] = useState(null)
+  const [pendingBatch, setPendingBatch] = useState(null)
+  const [resolutionNote, setResolutionNote] = useState('')
+  const batchBusy = useRef(false)
+  const batchKey = `kocre:support:${batchUserId}:staff-batch`
+
+  useEffect(() => {
+    let active = true
+    supabase.auth.getUser().then(({ data }) => {
+      if (!active || !data.user) return
+      setBatchUserId(data.user.id)
+      const saved = readSupportState(supportStorage(), `kocre:support:${data.user.id}:staff-batch`)
+      setPendingBatch(saved)
+      if (saved?.payload.resolutionNote) setResolutionNote(saved.payload.resolutionNote)
+    })
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     loadTickets()
@@ -115,32 +135,27 @@ function AdminTicketsContent() {
     }
   }
 
-  async function runBatchAction(action) {
-    if (selectedIds.length === 0) return
-
-    setBatchLoading(true)
-    setBatchMessage('')
-
+  async function runBatchAction(action, restored = null) {
+    if (!batchUserId || batchBusy.current) return
+    const payload = restored?.payload || { action, ticketIds: [...selectedIds], ...(action === 'mark_resolved' ? { resolutionNote: resolutionNote.trim() } : {}) }
+    if (!payload.ticketIds.length || payload.ticketIds.length > 50) { setBatchError('Choose between 1 and 50 support requests.'); return }
+    if (payload.action === 'mark_resolved' && (payload.resolutionNote || '').trim().length < 12) { setBatchError('Record resolution evidence that applies to every selected request before resolving.'); return }
+    batchBusy.current = true; setBatchLoading(true); setBatchMessage(''); setBatchError('')
     try {
-      const response = await fetch('/api/ai/ghost-batch-action', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action,
-          ticketIds: selectedIds,
-        }),
+      const data = await submitSupportBatch({
+        storage: supportStorage(), key: batchKey, payload,
+        signal: AbortSignal.timeout(120000),
       })
-
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Batch action failed')
-
-      setBatchMessage(data.message || 'Batch action completed.')
-      await loadTickets()
+      setBatchResults(data.results)
+      setBatchMessage(data.message || `${data.updatedCount} recorded; ${data.failedCount} require review.`)
+      setPendingBatch(readSupportState(supportStorage(), batchKey))
+      // A failed list refresh cannot undo an acknowledged per-ticket result.
+      loadTickets()
     } catch (err) {
-      console.error('Batch action error:', err)
-      alert(err.message || 'Batch action failed')
+      setBatchError(err.message || 'The batch result could not be confirmed.')
+      setPendingBatch(readSupportState(supportStorage(), batchKey))
     } finally {
-      setBatchLoading(false)
+      batchBusy.current = false; setBatchLoading(false)
     }
   }
 
@@ -239,11 +254,24 @@ function AdminTicketsContent() {
           <h3>Batch Queue Actions</h3>
         </div>
 
+        <label style={{ display: 'grid', gap: 6, fontSize: '.8rem', marginBottom: 12, maxWidth: 680 }}>
+          Resolution evidence for every selected request
+          <textarea className="admin-reply-input" rows={2} maxLength={2000} value={resolutionNote}
+            disabled={batchLoading || Boolean(pendingBatch)} onChange={event => setResolutionNote(event.target.value)}
+            placeholder="Describe the completed work, verification, and observed result. Resolve separately when evidence differs." />
+          <span style={{ color: 'var(--ink-muted)' }}>Required only for Mark Resolved. Knowledge publishing requires an already resolved or closed request.</span>
+        </label>
+        {selectedIds.length > 50 && <p role="alert" style={{ color: '#b42318', fontSize: '.8rem' }}>Select at most 50 requests per batch.</p>}
+        {pendingBatch && <div role="status" style={{ padding: 12, marginBottom: 12, background: '#fffaeb', borderRadius: 8, fontSize: '.82rem' }}>
+          <p style={{ marginTop: 0 }}>Some outcomes are still unconfirmed. The original {pendingBatch.payload.ticketIds.length} requests and action are saved for an exact retry.</p>
+          <button type="button" className="admin-btn-small" disabled={batchLoading} onClick={() => runBatchAction(pendingBatch.payload.action, pendingBatch)}>{batchLoading ? 'Checking saved batch…' : 'Retry saved batch safely'}</button>
+        </div>}
+
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
             type="button"
             className="admin-btn-small"
-            disabled={batchLoading || selectedIds.length === 0}
+            disabled={batchLoading || !batchUserId || Boolean(pendingBatch) || selectedIds.length === 0 || selectedIds.length > 50}
             onClick={() => runBatchAction('mark_waiting_on_client')}
           >
             {batchLoading ? 'Working...' : 'Mark Waiting on Client'}
@@ -252,7 +280,7 @@ function AdminTicketsContent() {
           <button
             type="button"
             className="admin-btn-small"
-            disabled={batchLoading || selectedIds.length === 0}
+            disabled={batchLoading || !batchUserId || Boolean(pendingBatch) || selectedIds.length === 0 || selectedIds.length > 50 || resolutionNote.trim().length < 12}
             onClick={() => runBatchAction('mark_resolved')}
           >
             {batchLoading ? 'Working...' : 'Mark Resolved'}
@@ -261,28 +289,35 @@ function AdminTicketsContent() {
           <button
             type="button"
             className="admin-btn-small"
-            disabled={batchLoading || selectedIds.length === 0}
+            disabled={batchLoading || !batchUserId || Boolean(pendingBatch) || selectedIds.length === 0 || selectedIds.length > 50}
             onClick={() => runBatchAction('publish_existing_kb')}
           >
             {batchLoading ? 'Publishing...' : 'Publish Existing KB Drafts'}
           </button>
         </div>
 
+        {batchError && <p role="alert" style={{ fontSize: '.85rem', color: '#b42318', lineHeight: 1.5 }}>{batchError}</p>}
         {batchMessage && (
           <div
+            role="status"
             style={{
               marginTop: 12,
               padding: '10px 12px',
               borderRadius: 8,
-              background: '#ecfdf3',
-              border: '1px solid #b7ebcc',
-              color: '#067647',
+              background: batchResults.some(item => !item.ok) ? '#fffaeb' : '#ecfdf3',
+              border: '1px solid #dbe7df',
+              color: 'var(--ink)',
               fontSize: '0.86rem',
             }}
           >
             {batchMessage}
           </div>
         )}
+        {batchResults.some(item => !item.ok) && <ul style={{ paddingLeft: 22, fontSize: '.82rem', lineHeight: 1.6 }}>
+          {batchResults.filter(item => !item.ok).map(item => <li key={item.ticketId}>
+            <a href={`/admin/tickets/${item.ticketId}`}>Review request {tickets.find(ticket => ticket.id === item.ticketId)?.ticket_number ? `KIT-${tickets.find(ticket => ticket.id === item.ticketId).ticket_number}` : item.ticketId.slice(0, 8)}</a>: {item.reason || 'Outcome unconfirmed.'}{item.retryable ? ' Retry the saved batch to check this outcome.' : ''}
+          </li>)}
+        </ul>}
       </div>
 
       <div className="admin-card" style={{ padding: 0 }}>

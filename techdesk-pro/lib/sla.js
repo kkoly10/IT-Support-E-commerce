@@ -35,13 +35,19 @@ export function getResponseTargetHours(plan) {
 // Earliest non-internal agent/AI reply timestamp from a list of ticket_messages.
 // Caller can pass partial rows — only sender_type, is_internal_note, created_at
 // are read. Returns ISO string or null.
-export function getFirstAgentReplyAt(messages) {
+export function getFirstAgentReplyAt(messages, notBefore = null) {
   if (!Array.isArray(messages)) return null
+  const cutoff = notBefore ? Date.parse(notBefore) : null
   let earliest = null
   for (const m of messages) {
     if (!m || !m.created_at) continue
     if (m.is_internal_note) continue
     if (m.sender_type !== 'agent' && m.sender_type !== 'ai') continue
+    const timestamp = Date.parse(m.created_at)
+    if (!Number.isFinite(timestamp)) continue
+    // A general conversation may predate its ticket. Those earlier answers
+    // remain visible history but cannot satisfy this request's response target.
+    if (Number.isFinite(cutoff) && timestamp < cutoff) continue
     if (!earliest || new Date(m.created_at) < new Date(earliest)) {
       earliest = m.created_at
     }
