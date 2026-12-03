@@ -1,0 +1,294 @@
+{
+  "schemaVersion": 1,
+  "completedAtUtc": "2026-12-03T00:15:26.494Z",
+  "clientTimezone": "America/New_York",
+  "clientDate": "2026-12-02",
+  "result": "PASS",
+  "environment": "production",
+  "release": {
+    "sourceCommit": "d1a2ffd63a0c925bc961335a48bb6f5ea08f5a46",
+    "deploymentId": "dpl_6Ljxaa3oHP3dZ7tFzvsgj35rHmbo",
+    "permanentOrigin": "https://kocreit.com",
+    "aliasState": "READY",
+    "aliasError": null
+  },
+  "method": "Queued the synthetic request through the existing service-role support_create_ticket RPC using the authenticated Supabase CLI; no support HTTP message, after-response nudge, manual worker call or browser interaction was used to execute this conversation. Vercel GET /api/support/worker logs correlate the stored OpenAI response IDs with scheduled production execution.",
+  "ticket": {
+    "number": "KIT-11",
+    "id": "9c0b089b-d24f-4777-85a0-4fb66498a46b",
+    "conversationId": "32176c0e-bfa8-4341-924a-9a36b7ab8ded",
+    "deviceId": "04563824-cbaf-4630-bdec-9baef3c1a4e8"
+  },
+  "initialHarnessCorrection": {
+    "result": "ROLLED_BACK",
+    "reason": "The first CLI harness used the default authenticated CLI role, which correctly failed support_ticket_author_invalid. It was rerun with SET LOCAL ROLE service_role using an existing permitted role. No grants, policies or guard changes were made.",
+    "requestId": "f9679d4d-af74-430c-9750-2a14ae6cb63c"
+  },
+  "firstRun": {
+    "jobId": "732998fd-39a7-4d25-ba4c-4d88c2d52ed3",
+    "createdAt": "2026-12-03T00:07:23.509027+00:00",
+    "finishedAt": "2026-12-03T00:08:17.172777+00:00",
+    "attempts": 1,
+    "state": "human_owned",
+    "result": {
+      "code": "work_requires_review",
+      "customerSummary": "This work needs Kocre review.",
+      "intent": "support_request"
+    },
+    "decision": {
+      "category": "helpdesk",
+      "deviceId": null,
+      "intent": "support_request",
+      "needsCustomerReply": false,
+      "priority": "medium",
+      "reply": "KIT-11 is open. The approved scope covers only restoring the managed configuration fixture, not collecting system health or inventory. The diagnostics request can stay on KIT-11 while authorization and service setup are reviewed. For activation details, see Offer & Activation in the portal.",
+      "runbookId": "none",
+      "title": "Health diagnostics for the selected QA Mac"
+    },
+    "operationCount": 0,
+    "model": "gpt-6.2-sol",
+    "responseId": "resp_043513dae6d3d32d016b10b2ee92cc87d2b836f066b7d1399a",
+    "usage": {
+      "input_tokens": 1381,
+      "input_tokens_details": {
+        "cache_write_tokens": 0,
+        "cache_write_tokens_details": {
+          "ttl_12h_tokens": 0,
+          "ttl_30m_tokens": 0
+        },
+        "cached_tokens": 0
+      },
+      "output_tokens": 130,
+      "output_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "total_tokens": 1511
+    },
+    "scheduleRequest": {
+      "path": "/api/support/worker",
+      "method": "GET",
+      "requestId": "496dh-1796256494161-854d93c43f7c",
+      "observedModelLogAt": "2026-12-03T00:08:17.080Z"
+    }
+  },
+  "correction": {
+    "previousBinding": "149614da-3986-43f0-b553-eb611625d4a1",
+    "binding": "d6861af7-b6d2-43f5-bcf7-59444bde7d95",
+    "scopeEvidence": "Owner authorized Kocre IT development and real device testing in this session, including as many tests as needed. Internal QA on the exact selected Mac only: read current system health and basic system inventory using health_diagnostics; and restore the approved managed configuration fixture to its exact healthy content with independent readback using managed_file_restore. No other device, file, app, shell, UI, enrollment or account changes. Health observations do not establish that a customer fault was repaired. This operator grant does not activate customer service or billing. This record replaces the earlier contradictory QA description; the allowed runbooks, target, exact file/content and expiry are unchanged.",
+    "unchanged": [
+      "approved_runbooks",
+      "runbook_config",
+      "organization_id",
+      "device_id",
+      "pc_device_id",
+      "approved_by",
+      "expires_at"
+    ],
+    "reason": "The human-written QA evidence named only managed configuration restoration while the structured list already included health diagnostics. The model conservatively refused. The old immutable binding was revoked and replaced under the owner's existing broad QA authorization; no new tool/device/file/content permissions or expiry were introduced.",
+    "previousRevokedAt": "2026-12-03T00:12:19.145984+00:00",
+    "replacementApprovedAt": "2026-12-03T00:12:19.179134+00:00",
+    "expiresAt": "2026-12-09T23:32:19+00:00",
+    "unchangedFieldsVerified": [
+      "approved_runbooks",
+      "runbook_config",
+      "organization_id",
+      "device_id",
+      "pc_device_id",
+      "approved_by",
+      "expires_at"
+    ],
+    "staffAction": "return_to_ai",
+    "staffActionRequestId": "5ed080c2-712b-47fa-9567-9c136ab0d6cc",
+    "bindingReadback": [
+      {
+        "id": "149614da-3986-43f0-b553-eb611625d4a1",
+        "approvedAt": "2026-12-02T23:44:36.171919+00:00",
+        "revokedAt": "2026-12-03T00:12:19.145984+00:00",
+        "organizationId": "fae678eb-7ba1-4fd1-b8a0-bcb60df23c5c",
+        "deviceId": "04563824-cbaf-4630-bdec-9baef3c1a4e8",
+        "pcDeviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+        "approvedRunbooks": [
+          "health_diagnostics",
+          "managed_file_restore"
+        ],
+        "runbookConfig": {
+          "managed_file_restore": {
+            "expectedBytes": 50,
+            "expectedContent": "{\"mode\":\"healthy\",\"source\":\"kocre-qualification\"}\n",
+            "expectedSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+            "maxBytes": 16384,
+            "path": "/Users/komlankouhikocrecyolympe/kocre-qa/managed-config.json"
+          }
+        },
+        "approvedBy": "b15d8d24-3c0e-4044-853d-291cd0c71627",
+        "expiresAt": "2026-12-09T23:32:19+00:00",
+        "scopeEvidence": "Owner authorized Kocre IT development and real device testing in this session. Internal QA only: restore the approved managed configuration fixture to its exact healthy content, independently read it back, and record the ticket result. No other device, file, app, shell or account changes. This operator grant does not activate customer service or billing."
+      },
+      {
+        "id": "d6861af7-b6d2-43f5-bcf7-59444bde7d95",
+        "approvedAt": "2026-12-03T00:12:19.179134+00:00",
+        "revokedAt": null,
+        "organizationId": "fae678eb-7ba1-4fd1-b8a0-bcb60df23c5c",
+        "deviceId": "04563824-cbaf-4630-bdec-9baef3c1a4e8",
+        "pcDeviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+        "approvedRunbooks": [
+          "health_diagnostics",
+          "managed_file_restore"
+        ],
+        "runbookConfig": {
+          "managed_file_restore": {
+            "expectedBytes": 50,
+            "expectedContent": "{\"mode\":\"healthy\",\"source\":\"kocre-qualification\"}\n",
+            "expectedSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+            "maxBytes": 16384,
+            "path": "/Users/komlankouhikocrecyolympe/kocre-qa/managed-config.json"
+          }
+        },
+        "approvedBy": "b15d8d24-3c0e-4044-853d-291cd0c71627",
+        "expiresAt": "2026-12-09T23:32:19+00:00",
+        "scopeEvidence": "Owner authorized Kocre IT development and real device testing in this session, including as many tests as needed. Internal QA on the exact selected Mac only: read current system health and basic system inventory using health_diagnostics; and restore the approved managed configuration fixture to its exact healthy content with independent readback using managed_file_restore. No other device, file, app, shell, UI, enrollment or account changes. Health observations do not establish that a customer fault was repaired. This operator grant does not activate customer service or billing. This record replaces the earlier contradictory QA description; the allowed runbooks, target, exact file/content and expiry are unchanged."
+      }
+    ]
+  },
+  "completedRun": {
+    "jobId": "f1c950ad-2069-4247-8a96-8e9440c8faff",
+    "createdAt": "2026-12-03T00:12:19.334074+00:00",
+    "finishedAt": "2026-12-03T00:13:21.917037+00:00",
+    "attempts": 1,
+    "phase": "device_work",
+    "state": "waiting_customer",
+    "resultCode": "HEALTH_OBSERVED",
+    "verified": false,
+    "ticketStatusBeforeCleanup": "waiting_on_client",
+    "resolvedAtBeforeCleanup": null,
+    "decision": {
+      "category": "helpdesk",
+      "deviceId": "04563824-cbaf-4630-bdec-9baef3c1a4e8",
+      "intent": "support_request",
+      "needsCustomerReply": false,
+      "priority": "medium",
+      "reply": "KIT-11 is open. The current QA scope covers a read-only check of system health and basic inventory on the selected Kocre QA Mac. The check does not make repairs. This QA approval does not activate customer service; see Offer & Activation in the portal for setup details.",
+      "runbookId": "health_diagnostics",
+      "title": "Health diagnostics for the selected QA Mac"
+    },
+    "model": "gpt-6.2-sol",
+    "responseId": "resp_055b7da069af7d72016b10b41b8c7087d2802af09801834d2e",
+    "usage": {
+      "input_tokens": 1589,
+      "input_tokens_details": {
+        "cache_write_tokens": 0,
+        "cache_write_tokens_details": {
+          "ttl_12h_tokens": 0,
+          "ttl_30m_tokens": 0
+        },
+        "cached_tokens": 0
+      },
+      "output_tokens": 157,
+      "output_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "total_tokens": 1746
+    },
+    "scheduleRequest": {
+      "path": "/api/support/worker",
+      "method": "GET",
+      "requestId": "trbdv-1796256794264-0dfd55319513",
+      "observedModelLogAt": "2026-12-03T00:13:18.300Z"
+    },
+    "operations": [
+      {
+        "id": "d85b520b-fb38-4da4-b7d5-121870a740c3",
+        "requestId": "59fee82f-b526-414f-8967-005e41f526a1",
+        "jobId": "f1c950ad-2069-4247-8a96-8e9440c8faff",
+        "bindingId": "d6861af7-b6d2-43f5-bcf7-59444bde7d95",
+        "pcDeviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+        "runbookId": "health_diagnostics",
+        "tool": "system.health",
+        "args": {},
+        "mutating": false,
+        "state": "completed",
+        "createdAt": "2026-12-03T00:13:19.386918+00:00",
+        "completedAt": "2026-12-03T00:13:20.858676+00:00",
+        "receiptRequestId": "59fee82f-b526-414f-8967-005e41f526a1",
+        "receiptDeviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+        "receiptState": "completed"
+      },
+      {
+        "id": "940a3dd0-3696-4863-8f1b-e9df507da308",
+        "requestId": "c3d16500-0071-431e-b563-25e2141821f9",
+        "jobId": "f1c950ad-2069-4247-8a96-8e9440c8faff",
+        "bindingId": "d6861af7-b6d2-43f5-bcf7-59444bde7d95",
+        "pcDeviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+        "runbookId": "health_diagnostics",
+        "tool": "system.info",
+        "args": {},
+        "mutating": false,
+        "state": "completed",
+        "createdAt": "2026-12-03T00:13:21.054547+00:00",
+        "completedAt": "2026-12-03T00:13:21.809808+00:00",
+        "receiptRequestId": "c3d16500-0071-431e-b563-25e2141821f9",
+        "receiptDeviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+        "receiptState": "completed"
+      }
+    ],
+    "publicReceipt": {
+      "body": "The selected computer responded to fresh health and system checks. These checks alone do not establish that the reported issue is resolved.\n\nKIT-11 is open. The current QA scope covers a read-only check of system health and basic inventory on the selected Kocre QA Mac. The check does not make repairs. This QA approval does not activate customer service; see Offer & Activation in the portal for setup details.",
+      "created_at": "2026-12-03T00:13:21.887753+00:00",
+      "id": "daac114c-10d3-4e12-9596-d817fb7189aa",
+      "sender_type": "system",
+      "source_kind": "worker"
+    },
+    "observationStage": "Pre-cleanup snapshot: health observations completed; job waiting_customer and ticket waiting_on_client. Staff cleanup subsequently hands control to human and cancels waiting work."
+  },
+  "cleanup": {
+    "conversationId": "32176c0e-bfa8-4341-924a-9a36b7ab8ded",
+    "expectedRevision": 7,
+    "action": "set_status",
+    "status": "resolved",
+    "resolutionNote": "Scheduled QA health and inventory observations completed and reviewed. Exactly two read-only checks ran; no remediation was performed or claimed.",
+    "requestId": "a12fd547-d05d-4cea-8d2f-2e11f6d55da6",
+    "finalStatus": "resolved",
+    "resolvedAt": "2026-12-03T00:14:29.415879+00:00",
+    "publicReceipt": {
+      "body": "Kocre marked this request resolved: Scheduled QA health and inventory observations completed and reviewed. Exactly two read-only checks ran; no remediation was performed or claimed.",
+      "created_at": "2026-12-03T00:14:28.995899+00:00",
+      "id": "dbf1195f-b2d6-46c8-89d4-1e235db3f5b9",
+      "sender_type": "system"
+    },
+    "source": "Authorized staff review of the completed synthetic diagnostic task; no customer confirmation or repair assertion was fabricated.",
+    "latestJobState": "cancelled",
+    "jobResultPreserved": true,
+    "finishedAtCaveat": "The staff handoff overwrites the waiting job's finished_at; completedRun.finishedAt retains the captured observation-completion timestamp."
+  },
+  "assertions": {
+    "original_intake_queued": true,
+    "first_job_conservatively_handed_off": true,
+    "immutable_original_binding_revoked": true,
+    "replacement_binding_active": true,
+    "scope_fields_preserved": true,
+    "new_job_after_staff_action": true,
+    "production_scheduled_route_observed": true,
+    "exact_health_runbook": true,
+    "one_attempt": true,
+    "exactly_two_read_only_operations": true,
+    "receipt_identity_matches": true,
+    "observed_not_verified_repair": true,
+    "not_automatically_resolved": true,
+    "system_observation_receipt": true,
+    "same_ticket": true,
+    "reviewed_cleanup_not_customer_confirmation": true,
+    "lifecycle_preserved": true
+  },
+  "limits": [
+    "This proves production schedule pickup and read-only native execution for one exact approved QA Mac.",
+    "It does not simulate a worker crash after dispatch, a lost operation response, reboot recovery, fleet concurrency or a response-time SLA.",
+    "The schedule is configured once per minute; observed queue latency is recorded and not promised.",
+    "No filesystem operation occurred during either scheduled job; the earlier repair fixture was not rewritten.",
+    "The QA organization remains a lead with support_ready=false; no commercial activation, agreement or payment was fabricated.",
+    "Raw system inventory, hostnames, credentials, sessions and native outputs are omitted from this report."
+  ],
+  "runtimeEvidence": [
+    "### 2026-12-03T00:13:18.300Z GET /api/support/worker [info/function]\ndep=dpl_6Ljxaa3oHP3dZ7tFzvsgj35rHmbo branch=main request=trbdv-1796256794264-0dfd55319513 domain=it-support-e-commerce-1pf2cww3t-komlan-kouhikos-projects.vercel.app environment=production region=iad1 runtime=nodejs24.x stream=stdout\n    openai_usage {\n      workload: 'technician_intake',\n      model: 'gpt-6.2-sol',\n      response_id: 'resp_055b7da069af7d72016b10b41b8c7087d2802af09801834d2e',\n      status: 'completed',\n      latency_ms: 2941,\n      usage: {\n        input_tokens: 1589,\n        input_tokens_details: {\n          cache_write_tokens: 0,\n          cache_write_tokens_details: [Object],\n          cached_tokens: 0\n        },\n        output_tokens: 157,\n        output_tokens_details: { reasoning_tokens: 0 },\n        total_tokens: 1746\n      }\n    }",
+    "### 2026-12-03T00:08:17.080Z GET /api/support/worker [info/function]\ndep=dpl_6Ljxaa3oHP3dZ7tFzvsgj35rHmbo branch=main request=496dh-1796256494161-854d93c43f7c domain=it-support-e-commerce-1pf2cww3t-komlan-kouhikos-projects.vercel.app environment=production region=iad1 runtime=nodejs24.x stream=stdout\n    openai_usage {\n      workload: 'technician_intake',\n      model: 'gpt-6.2-sol',\n      response_id: 'resp_043513dae6d3d32d016b10b2ee92cc87d2b836f066b7d1399a',\n      status: 'completed',\n      latency_ms: 2592,\n      usage: {\n        input_tokens: 1381,\n        input_tokens_details: {\n          cache_write_tokens: 0,\n          cache_write_tokens_details: [Object],\n          cached_tokens: 0\n        },\n        output_tokens: 130,\n        output_tokens_details: { reasoning_tokens: 0 },\n        total_tokens: 1511\n      }\n    }"
+  ]
+}

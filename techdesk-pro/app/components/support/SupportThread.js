@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
-  acknowledgedPendingMessage, mergeSupportMessages, mergeSupportSnapshot, readSupportState, submitSupportCommand,
+  acknowledgedPendingMessage, conversationPresentation, mergeSupportMessages, mergeSupportSnapshot, readSupportState, submitSupportCommand,
   supportRequest, supportStorage, workPresentation, writeSupportState,
 } from '../../../lib/support-thread-client.mjs'
 import styles from './support.module.css'
@@ -170,6 +170,7 @@ export default function SupportThread({ conversationId = null, ticketId = null, 
   }
 
   const progress = workPresentation(snapshot)
+  const display = conversationPresentation(snapshot || {})
   const actions = snapshot?.availableActions || []
   const busy = sending || actionBusy
   const devices = snapshot?.devices || []
@@ -178,7 +179,7 @@ export default function SupportThread({ conversationId = null, ticketId = null, 
   return <section className={`${styles.thread} ${embedded ? styles.embedded : ''}`} aria-label="Support conversation">
     <header className={styles.threadHeader}>
       <div className={styles.identity}><span className={styles.avatar} aria-hidden="true">A</span><div>
-        <h2>{snapshot?.conversation?.title || 'Ask Atlas'}</h2><p>One conversation for this issue, from first question to resolution.</p>
+        <h2>{display.title || 'Ask Atlas'}</h2><p>One conversation for this issue, from first question to resolution.</p>
       </div></div>
       {ticket && <Link className={styles.ticketLink} href={`/portal/tickets/${ticket.id}`}>
         {ticket.ticketNumber ? `KIT-${ticket.ticketNumber}` : 'Support request'} <span>{ticket.status?.replaceAll('_', ' ')}</span>

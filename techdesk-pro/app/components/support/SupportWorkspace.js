@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '../../../lib/supabase/client'
-import { supportRequest } from '../../../lib/support-thread-client.mjs'
+import { conversationPresentation, supportRequest } from '../../../lib/support-thread-client.mjs'
 import SupportThread from './SupportThread'
 import styles from './support.module.css'
 
@@ -57,11 +57,13 @@ export default function SupportWorkspace() {
         <div className={styles.historyList}>
           {historyError && <p role="alert" className={styles.error}>{historyError} <button type="button" onClick={loadHistory}>Retry</button></p>}
           {!conversations.length && !historyError && <p className={styles.historyEmpty}>Your saved conversations will appear here.</p>}
-          {conversations.map(item => <button type="button" key={item.id} aria-current={item.id === conversationId ? 'page' : undefined}
+          {conversations.map(item => {
+            const display = conversationPresentation({ conversation: item, ticket: item.ticket })
+            return <button type="button" key={item.id} aria-current={item.id === conversationId ? 'page' : undefined}
             className={`${styles.historyItem} ${item.id === conversationId ? styles.selected : ''}`} onClick={() => selectConversation(item.id)}>
-            <strong>{item.title || 'Support conversation'}</strong><span>{item.ticket?.ticketNumber ? `KIT-${item.ticket.ticketNumber} · ` : ''}{item.controlMode === 'human' ? 'With Kocre support' : item.ticket?.status?.replaceAll('_', ' ') || 'Conversation'}</span>
+            <strong>{display.title || 'Support conversation'}</strong><span>{item.ticket?.ticketNumber ? `KIT-${item.ticket.ticketNumber} · ` : ''}{display.statusLabel}</span>
             {item.updatedAt && <time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}</time>}
-          </button>)}
+          </button>})}
         </div>
       </aside>
       <SupportThread key={conversationId || 'new'} conversationId={conversationId} userId={userId} onConversation={createdConversation} />
