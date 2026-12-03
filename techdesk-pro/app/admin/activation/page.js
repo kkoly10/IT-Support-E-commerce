@@ -35,6 +35,7 @@ export default function AdminActivationPage() {
   const requestSequence = useRef(0)
   const scopeRef = useRef(null)
   const pendingRef = useRef(null)
+  const rejectedOfferDraftRef = useRef(null)
   const writingRef = useRef(false)
   const [orgs, setOrgs] = useState([])
   const [orgId, setOrgId] = useState('')
@@ -116,12 +117,30 @@ export default function AdminActivationPage() {
       if (!result.isAdmin || result.organization?.id !== selectedId) throw new Error('This client record is not available to your administrator account.')
       const scope = { audience: 'admin', viewerId: result.viewerId, organizationId: result.organization.id }
       activationStorageKey(scope)
+      // A known rejection releases the request ID, not the operator's draft.
+      // Restore it only after the GET proves this is still the same viewer
+      // and customer, using the refreshed authority and discovery revision.
+      const rejected = rejectedOfferDraftRef.current
+      const sameDraftScope = rejected && rejected.scope.viewerId === scope.viewerId &&
+        rejected.scope.organizationId === scope.organizationId
+      if (rejected && !sameDraftScope) rejectedOfferDraftRef.current = null
       scopeRef.current = scope
       setData(result)
       try {
         const saved = readPendingActivation(window.sessionStorage, scope)
         pendingRef.current = saved; setPending(saved); setRecoveryBlocked(false)
-        resetForm(result.selection, saved)
+        if (saved) {
+          rejectedOfferDraftRef.current = null
+          resetForm(result.selection, saved)
+        } else if (sameDraftScope) {
+          const signerStillEligible = (result.signerCandidates || []).some((person) => person.id === rejected.request.authorizedSignerUserId)
+          resetForm(result.selection, { ...rejected.request, authorizedSignerUserId: signerStillEligible ? rejected.request.authorizedSignerUserId : '' })
+          setNotice(rejected.request.expectedRequestRevision !== result.requestRevision
+            ? 'Your offer draft is preserved. The customer request changed; review the latest goals and service needs before publishing again.'
+            : !signerStillEligible
+              ? 'Your offer draft is preserved. Choose a currently eligible client signer before publishing again.'
+              : 'Your offer draft is preserved. Correct the validation error and publish again.')
+        } else resetForm(result.selection)
       } catch (err) {
         pendingRef.current = null; setPending(null); setRecoveryBlocked(true); resetForm(result.selection)
         setError(err.message || 'Your browser could not recover the pending offer change.')
@@ -136,7 +155,7 @@ export default function AdminActivationPage() {
   function switchCustomer(nextOrgId) {
     if (writingRef.current || pendingRef.current) return
     ++requestSequence.current
-    scopeRef.current = null; pendingRef.current = null
+    scopeRef.current = null; pendingRef.current = null; rejectedOfferDraftRef.current = null
     setData(null); setPending(null); setError(''); setNotice(''); setRecoveryBlocked(false); resetForm()
     setOrgId(nextOrgId)
     const url = new URL(window.location.href)
@@ -188,6 +207,7 @@ export default function AdminActivationPage() {
         if (payload.requestId) {
           savePendingActivation(window.sessionStorage, scope, payload)
           pendingRef.current = payload; setPending(payload)
+          rejectedOfferDraftRef.current = null
         }
       }
       sent = true
@@ -199,13 +219,14 @@ export default function AdminActivationPage() {
         if (!payload.requestId || isDefinitiveActivationFailure(response.status, result)) {
           if (payload.requestId) clearPendingActivation(window.sessionStorage, scope)
           pendingRef.current = null; setPending(null)
+          if (payload.action === 'offer') rejectedOfferDraftRef.current = { scope, request: payload }
           await load(scope.organizationId)
         }
         throw new Error(result.error || 'The server did not confirm this change. Retry the saved request.')
       }
       if (!hasActivationReceipt(result, payload)) throw new Error('No confirmed receipt was returned. Retry the saved change to retrieve its original result.')
       if (payload.requestId) clearPendingActivation(window.sessionStorage, scope)
-      pendingRef.current = null; setPending(null)
+      pendingRef.current = null; setPending(null); rejectedOfferDraftRef.current = null
       await load(scope.organizationId)
       setNotice(result.message || (payload.action === 'offer' ? 'Offer and published terms saved in the customer portal. No email was sent.' : 'The change is saved. Account status, billing and support readiness remain separate.'))
       window.dispatchEvent(new Event('kocre:workspace-updated'))
