@@ -131,6 +131,9 @@ try {
       if (request.method() === 'GET') return reply(snapshot())
       const body = request.postDataJSON(); deliveries.push({ viewerId, body: structuredClone(body) })
       assert.ok(body.requestId, 'New activation writes require a stable request UUID.')
+      if (body.action === 'offer' && body.monthlyCents === 0) {
+        return reply({ code: 'activation_invalid', error: 'The offer amounts do not match the selected service.' }, 400)
+      }
       const key = viewerId + ':' + body.requestId
       if (receipts.has(key)) {
         const prior = receipts.get(key); assert.deepEqual(prior.body, body)
@@ -188,6 +191,18 @@ try {
   await page.getByLabel('Authorized client signer', { exact: true }).selectOption(U)
   await page.getByLabel('Included scope', { exact: true }).fill(scopeText)
   await page.getByLabel('Published offer terms', { exact: true }).fill(terms)
+  await page.getByLabel('Monthly USD', { exact: true }).fill('0')
+  await page.getByRole('button', { name: 'Publish offer in client portal', exact: true }).click()
+  await page.getByText('The offer amounts do not match the selected service.', { exact: true }).waitFor()
+  await ready(page.getByRole('button', { name: 'Publish offer in client portal', exact: true }))
+  assert.equal(await page.getByLabel('Service to offer', { exact: true }).inputValue(), 'managed')
+  assert.equal(await page.getByLabel('Supported people', { exact: true }).inputValue(), '1')
+  assert.equal(await page.getByLabel('Authorized client signer', { exact: true }).inputValue(), U)
+  assert.equal(await page.getByLabel('Included scope', { exact: true }).inputValue(), scopeText)
+  assert.equal(await page.getByLabel('Published offer terms', { exact: true }).inputValue(), terms)
+  assert.equal(receipts.size, 0)
+  await page.getByLabel('Monthly USD', { exact: true }).fill('229')
+  pass('a rejected offer keeps the editable draft so staff can correct one field')
   await page.getByRole('button', { name: 'Publish offer in client portal', exact: true }).click()
   await ready(page.getByRole('button', { name: 'Retry saved change', exact: true }))
   assert.equal(receipts.size, 1)
@@ -196,7 +211,8 @@ try {
   await page.getByRole('button', { name: 'Retry saved change', exact: true }).waitFor({ state: 'hidden' })
   await page.getByRole('button', { name: 'Withdraw unaccepted offer', exact: true }).waitFor()
   assert.equal(receipts.size, 1)
-  assert.deepEqual(deliveries[0].body, deliveries[1].body)
+  assert.notEqual(deliveries[0].body.requestId, deliveries[1].body.requestId)
+  assert.deepEqual(deliveries[1].body, deliveries[2].body)
   pass('staff can quote a goals-first customer and replay an interrupted publication without duplication')
   await page.setViewportSize({ width: 390, height: 844 })
   await unobscured(page.getByRole('heading', { name: 'Client Activation', exact: true }), 'staff heading')
