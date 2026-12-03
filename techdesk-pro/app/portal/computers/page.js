@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { SERVICE_CATALOG } from '../../../lib/service-catalog.js'
+import { saveComputerSetupDownload } from '../../../lib/computer-setup-download.mjs'
 
 const styles = {
   panel: { background: '#fff', border: '1px solid var(--border)', borderRadius: 14, padding: 22 },
@@ -23,13 +24,18 @@ function date(value) {
   return value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('en-US') : 'Not yet recorded'
 }
 function statusFor(computer) {
+  if (computer.setup?.phase === 'disconnecting') return { label: 'Access blocked', color: '#b54708', background: '#fff4e6' }
   if (computer.status === 'revoked') return { label: 'Disconnected', color: '#475467', background: '#f2f4f7' }
+  if (computer.setup?.phase === 'expired') return { label: 'Setup file expired', color: '#b54708', background: '#fff4e6' }
+  if (computer.setup?.phase === 'invited') return { label: 'Ready to install', color: '#1d4ed8', background: '#eef4ff' }
+  if (computer.setup?.phase === 'consumed') return { label: 'Verifying computer', color: '#1d4ed8', background: '#eef4ff' }
   if (computer.status === 'requested') return { label: 'Setup requested', color: '#1d4ed8', background: '#eef4ff' }
   if (computer.connection?.state === 'online') return { label: 'Connected', color: '#067647', background: '#ecfdf3' }
   if (computer.connection?.state === 'offline') return { label: 'Offline', color: '#b54708', background: '#fff4e6' }
   return { label: 'Status unavailable', color: '#475467', background: '#f2f4f7' }
 }
 function supportLabel(computer) {
+  if (computer.setup?.phase === 'disconnecting') return 'Kocre work is blocked; disconnection is being confirmed'
   if (computer.status === 'revoked') return 'Kocre access disconnected'
   if (computer.status === 'requested') return 'Setup must be completed before computer support is available'
   if (computer.support?.state === 'available') return 'Approved computer support tasks'
@@ -64,7 +70,7 @@ export default function ComputersPage() {
     }
     const raw = window.sessionStorage.getItem(key)
     const saved = raw ? JSON.parse(raw) : null
-    if (saved && (saved.version !== 1 || saved.viewerId !== scope.viewerId || saved.organizationId !== scope.organizationId || !['register', 'disconnect'].includes(saved.request?.action))) {
+    if (saved && (saved.version !== 1 || saved.viewerId !== scope.viewerId || saved.organizationId !== scope.organizationId || !['register', 'disconnect', 'prepare_setup', 'download_setup', 'reconcile_setup'].includes(saved.request?.action))) {
       throw new Error('The saved computer request could not be restored. Contact Kocre before submitting it again.')
     }
     pendingScope.current = { ...scope, key }
@@ -74,7 +80,7 @@ export default function ComputersPage() {
       setActionError('A previous computer request is waiting for confirmation.')
       if (saved.request.action === 'register') {
         setName(saved.request.name); setPlatform(saved.request.platform); setOrderId(saved.request.serviceOrderId)
-      } else setConfirmDisconnect(saved.request.enrollmentId)
+      } else if (saved.request.action === 'disconnect') setConfirmDisconnect(saved.request.enrollmentId)
     }
   }
 
@@ -131,14 +137,23 @@ export default function ComputersPage() {
       const result = await response.json().catch(() => null)
       definitiveRefusal = [400, 403, 404, 409, 422].includes(response.status) && Boolean(result?.error) && result?.code !== 'computer_inventory_limit'
       if (!response.ok || !result?.success || !result.computer?.id) throw new Error(result?.error || 'We could not confirm that your change was saved.')
+      if (['prepare_setup', 'download_setup'].includes(request.action) && result.installation) {
+        const selected = data.computers.find(computer => computer.id === request.enrollmentId)
+        saveComputerSetupDownload(result.installation, { organizationId: scope.organizationId, enrollmentId: request.enrollmentId, platform: selected?.platform })
+      }
+      if (['prepare_setup', 'download_setup'].includes(request.action) && !result.installation && !['consumed', 'verified', 'expired', 'revoked', 'disconnecting'].includes(result.computer.setup?.phase)) throw new Error('The connection file could not be confirmed. Retry this same request.')
       window.sessionStorage.removeItem(scope.key)
       pending.current = null
       setUncertain(false)
       setConfirmDisconnect(null)
       if (request.action === 'register') {
         setName('')
-        setNotice('Setup requested. Kocre will coordinate installation and verify this computer before marking it connected.')
-      } else setNotice('This computer’s Kocre enrollment has been disconnected.')
+        setNotice(result.computer.setup?.mode === 'automatic' ? 'Setup requested. Prepare this computer’s connection file below to continue installation.' : 'Setup requested. Kocre will coordinate installation and verify this computer before marking it connected.')
+      } else if (['prepare_setup', 'download_setup'].includes(request.action)) {
+        setNotice(result.installation ? 'Your connection file is ready. Use it when Kocre Support asks for a connection file, then check the installation below.' : 'This setup request has progressed. Its current installation status is shown below.')
+      } else if (request.action === 'reconcile_setup') {
+        setNotice(result.computer.setup?.phase === 'disconnecting' ? 'Kocre work remains blocked. Disconnection confirmation is still pending.' : result.computer.status === 'verified' ? 'The computer’s installation is verified. Its connection and support status are shown below.' : result.computer.status === 'revoked' ? 'Disconnection confirmed.' : 'Setup status checked. Follow the next step shown for this computer.')
+      } else setNotice(result.computer.setup?.phase === 'disconnecting' ? 'Kocre work is blocked. We are confirming the disconnection.' : 'This computer’s Kocre enrollment has been disconnected.')
       await load()
     } catch (error) {
       if (definitiveRefusal) {
@@ -207,7 +222,21 @@ export default function ComputersPage() {
                 <span style={{ fontSize: '.8rem', fontWeight: 600, padding: '6px 10px', borderRadius: 99, color: status.color, background: status.background }}>{status.label}</span>
               </div>
               <p style={{ margin: '17px 0 4px', fontSize: '.94rem', fontWeight: 600 }}>{supportLabel(computer)}</p>
-              {computer.status === 'requested' && <p style={{ ...styles.muted, margin: '4px 0' }}>Kocre will coordinate assisted installation and confirm that this is the correct computer.</p>}
+              {computer.status === 'requested' && computer.setup?.mode !== 'automatic' && <p style={{ ...styles.muted, margin: '4px 0' }}>Kocre will coordinate assisted installation and confirm that this is the correct computer.</p>}
+              {computer.setup?.mode === 'automatic' && computer.status === 'requested' && <div style={{ marginTop: 16, padding: 16, borderRadius: 9, background: '#f8fafb' }}>
+                <h4 style={{ margin: '0 0 6px', fontSize: '1rem' }}>Install Kocre Support</h4>
+                <p style={{ ...styles.muted, margin: 0 }}>{computer.setup.phase === 'expired'
+                  ? 'This connection file has expired. Cancel this setup request and add the computer again to prepare a new file.'
+                  : computer.setup.phase === 'consumed'
+                    ? 'The installation has registered. Check its status to finish verifying this computer.'
+                    : 'Prepare a connection file for this computer, then use it when Kocre Support asks for the file. Keep the file private; it connects the installation to your organization.'}</p>
+                {(computer.setup.message || computer.setup.runtime?.message) && <p style={{ ...styles.muted, margin: '8px 0 0' }}>{computer.setup.message || computer.setup.runtime.message}</p>}
+                {computer.setup.expiresAt && <p style={{ ...styles.muted, margin: '8px 0 0' }}>Connection file expires: {date(computer.setup.expiresAt)}</p>}
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+                  {computer.setup.canDownload ? <button type="button" style={styles.button} disabled={disabled} onClick={() => submit({ action: 'download_setup', enrollmentId: computer.id })}>{busy ? 'Preparing…' : 'Download connection file again'}</button> : computer.setup.canPrepare && <button type="button" style={styles.button} disabled={disabled} onClick={() => submit({ action: 'prepare_setup', requestId: computer.setup.requestId || crypto.randomUUID(), enrollmentId: computer.id })}>{busy ? 'Preparing…' : 'Prepare connection file'}</button>}
+                  {computer.setup.canReconcile && <button type="button" style={styles.secondary} disabled={disabled} onClick={() => submit({ action: 'reconcile_setup', enrollmentId: computer.id })}>{busy ? 'Checking…' : 'Check installation'}</button>}
+                </div>
+              </div>}
               {computer.status === 'verified' && computer.connection?.state === 'offline' && <p style={{ ...styles.muted, margin: '4px 0' }}>Check that this computer is awake and connected to the internet, then refresh its status.</p>}
               {computer.status === 'verified' && computer.connection?.state === 'unavailable' && <p style={{ ...styles.muted, margin: '4px 0' }}>We cannot check the connection right now. You can still send Kocre a support request.</p>}
               {computer.status === 'verified' && computer.support?.state === 'available' && computer.support.runbooks?.length > 0 && <p style={{ ...styles.muted, margin: '4px 0' }}>{computer.support.runbooks.map((runbook) => RUNBOOKS[runbook] || 'Approved support task').join(' · ')}</p>}
@@ -219,6 +248,7 @@ export default function ComputersPage() {
                 </>}
               </dl>
               <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', marginTop: 18 }}>
+                {computer.setup?.canReconcile && computer.status !== 'requested' && <button type="button" style={styles.secondary} disabled={disabled} onClick={() => submit({ action: 'reconcile_setup', enrollmentId: computer.id })}>{busy ? 'Checking…' : computer.setup.phase === 'disconnecting' ? 'Confirm disconnection' : 'Check setup status'}</button>}
                 {computer.status === 'verified' && computer.deviceId && <Link href={'/portal/tickets/new?deviceId=' + encodeURIComponent(computer.deviceId)} style={{ color: 'var(--teal)', fontWeight: 600 }}>Request support →</Link>}
                 {computer.canDisconnect && computer.status !== 'revoked' && confirmDisconnect !== computer.id && <button type="button" style={{ ...styles.secondary, fontSize: '.84rem' }} disabled={disabled} onClick={() => setConfirmDisconnect(computer.id)}>{computer.status === 'requested' ? 'Cancel setup' : 'Disconnect computer'}</button>}
               </div>

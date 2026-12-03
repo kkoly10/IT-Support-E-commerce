@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "milestone": "automatic-customer-enrollment",
+  "date": "2026-12-03",
+  "sourceBase": "bbcf7e32d8ad79c9f979553fcc53d2dace91baf8",
+  "hubSourceBase": "4c8fe0846e9e402f104846b35afeae16abf5321a",
+  "verification": {
+    "nativeMacAppTests": {
+      "tests": 420,
+      "pass": 420,
+      "fail": 0,
+      "skip": 0,
+      "logSha256": "7abca39bb31b944d5ea084e19a1cb7772717afbd37571324bd9cd32ac98894d3",
+      "nodeVersion": "24.22.3"
+    },
+    "nativeMacBrowser": {
+      "groups": 20,
+      "pass": 20,
+      "fail": 0,
+      "logSha256": "5544ea843549f4948b480ab265339c5288127a5d4c24b3b1619dce2fb602f94f",
+      "fixture": "local synthetic HTTP/auth; external browser requests blocked"
+    },
+    "nativeNode24ProductionBuild": {
+      "passed": true,
+      "pages": 93,
+      "logSha256": "781cc8504707ec27d2137793cb4ee69fd021ac7766876d948cd9b998097acdf0",
+      "environment": "synthetic non-authenticating build placeholders"
+    },
+    "postgresAutomaticEnrollment": {
+      "groups": 20,
+      "pass": 20,
+      "fail": 0
+    },
+    "postgresGuardedRelease": {
+      "groups": 9,
+      "pass": 9,
+      "fail": 0
+    },
+    "postgresExistingSupport": {
+      "groups": 39,
+      "pass": 39,
+      "fail": 0
+    },
+    "nativeMacHubFinal": {
+      "tests": 49,
+      "pass": 49,
+      "fail": 0,
+      "skip": 0,
+      "logSha256": "0b364e85fb6592d36ef0a09c417ee23810cd3e6f26e2295a9a46cd2d4dcc0d31"
+    },
+    "downloadContractTightening": {
+      "groups": 3,
+      "pass": 3,
+      "fail": 0,
+      "description": "exact43-character invitation, binding, expiry and secret-field exclusions"
+    }
+  },
+  "release": {
+    "status": "databases_applied_code_deployment_pending",
+    "kocreMigrationSha256": "eae2cf9e51010acfc9e2664396413fc5aa3dbf4dbddf3b1da9e5e83d0921650e",
+    "kocreWrapperSha256": "26b90dcf42ecdf2744478956ebae4e6da616ad9d647ab53431a4998fc9a90658",
+    "hubMigrationSha256": "ad370fcc165c0728ff4e762fdf46e64b014f1fc84d06921685d6f85aae2fcb00",
+    "hubWrapperSha256": "434c565ab8b43e39035f5af4d14519d3d4cb0b3c9b06fac5b5fee8f3a18fbefb",
+    "databaseEvidence": "AUTOMATIC_ENROLLMENT_DATABASE_RELEASE.json"
+  },
+  "boundaries": {
+    "automaticCustomerSetupEnabled": false,
+    "internalTestQualificationOnly": true,
+    "freshWindowsInstalled": false,
+    "signedPublicV2InstallerQualified": false,
+    "existingEndpointIdentitiesReplaced": false,
+    "commercialReadinessInvented": false,
+    "providerRevokeRetry": "explicit portal reconciliation"
+  }
+}

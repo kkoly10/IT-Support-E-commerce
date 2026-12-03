@@ -99,6 +99,8 @@ function harness(options = {}) {
   const handlers = createComputerHandlers({
     requireUser: async () => options.auth || { user: { id: actorId, email_confirmed_at: at }, profile, service },
     staff: options.staff === true, getPc: () => pc, configured: () => options.configured !== false,
+    getEnrollmentPc: options.getEnrollmentPc, enrollmentConfigured: () => options.enrollmentConfigured === true,
+    getInvitation: options.getInvitation, customerRelease: options.customerRelease === true,
     now: () => now, logger: { error(...args) { logs.push(args) } },
   })
   return { handlers, tables, service, reads, rpcs, providerCalls, failures, logs }
@@ -331,4 +333,253 @@ test('database and provider failures return bounded safe errors without leaking 
   const p = harness({ staff: true, providerError: Object.assign(new Error('PRIVATE_PROVIDER_SECRET'), { code: 'PC_TRANSPORT_UNAVAILABLE' }), tables: { computer_enrollments: [enrolled({ status: 'requested', pc_device_id: null, verified_at: null, verified_by: null })] } })
   const providerResponse = await p.handlers.POST(request({ action: 'verify', enrollmentId: enrollment, pcDeviceId: pcDevice }, { staff: true }))
   assert.ok([409,503].includes(providerResponse.status)); assert.doesNotMatch(await providerResponse.text(), /PRIVATE_PROVIDER_SECRET/)
+})
+
+// HTTP/response-loss fixtures complement the native PostgreSQL tests. These
+// RPC stand-ins do not claim to prove database isolation or locking.
+function automaticHarness({ staff = false, internal = true, issueLost = false, revokeLost = false, grantLost = false } = {}) {
+  let provider = null, failIssue = issueLost, failRevoke = revokeLost, failGrant = grantLost
+  const integrationId = 'kocre-qualification', invitation = 'x'.repeat(43)
+  const calls = [], grants = new Set()
+  const providerClient = {
+    origin: 'https://hub.example.test', integrationId,
+    async issue(input) {
+      calls.push({ method: 'issue', input: structuredClone(input) })
+      provider ||= { version: 1, integrationId, organizationId: org, enrollmentId: enrollment, issueRequestId: input.requestId,
+        invitationHash: input.invitationHash, label: input.label, platform: input.platform, phase: 'invited', expiresAt: input.expiresAt,
+        createdAt: now, consumedAt: null, revokedAt: null, device: null,
+        grant: { policyId: null, revision: 0, expiresAt: null, revokedAt: null, active: false } }
+      if (failIssue) { failIssue = false; throw Object.assign(new Error('PRIVATE_LOST_ISSUE'), { code: 'PC_TRANSPORT_UNAVAILABLE' }) }
+      return structuredClone(provider)
+    },
+    async status(input) {
+      calls.push({ method: 'status', input: structuredClone(input) })
+      if (!provider) throw Object.assign(new Error('not yet issued'), { code: 'INTEGRATION_ENROLLMENT_UNKNOWN', effectOutcome: 'not_started' })
+      return structuredClone(provider)
+    },
+    async grant(input) {
+      calls.push({ method: 'grant', input: structuredClone(input) })
+      if (!grants.has(input.requestId)) { grants.add(input.requestId); provider.grant = { policyId: input.policyId, revision: input.expectedRevision + 1, expiresAt: input.expiresAt, revokedAt: null, active: true } }
+      if (failGrant) { failGrant = false; throw new Error('PRIVATE_LOST_GRANT') }
+      return structuredClone(provider)
+    },
+    async revoke(input) {
+      calls.push({ method: 'revoke', input: structuredClone(input) })
+      if (failRevoke) { failRevoke = false; throw new Error('PRIVATE_LOST_REVOKE') }
+      provider.phase = 'revoked'; provider.revokedAt = now; provider.grant = { ...provider.grant, revision: provider.grant.revision + 1, active: false, revokedAt: now }
+      return structuredClone(provider)
+    },
+  }
+  const h = harness({ staff, enrollmentConfigured: true, getEnrollmentPc: () => providerClient, getInvitation: () => invitation,
+    tables: {
+      organizations: [{ id: org, name: 'Automatic customer', client_status: 'active', support_ready: false, is_internal_test: internal }],
+      computer_enrollments: [enrolled({ status: 'requested', pc_device_id: null, verified_at: null, verified_by: null, verification_source: 'staff', basis: 'service_order', service_order_id: order })],
+      support_device_bindings: [], computer_setup_operations: [], computer_diagnostic_authorizations: [],
+    },
+    rpc({ name, args, tables }) {
+      const e = tables.computer_enrollments[0]
+      let s = tables.computer_setup_operations[0]
+      if (name === 'computer_setup_prepare') {
+        if (s && (s.request_id !== args.p_request || s.invitation_hash !== args.p_invitation_hash)) return { data: null, error: { code: 'PT409', message: 'computer_setup_request_conflict' } }
+        if (!s) {
+          s = { enrollment_id: e.id, organization_id: e.organization_id, request_id: args.p_request, requested_by: args.p_actor,
+            integration_id: args.p_integration, invitation_hash: args.p_invitation_hash, invitation_expires_at: new Date(now + 86400000).toISOString(),
+            desired_state: 'active', phase: 'preparing', provider_revision: 0, provider_status: null, revoke_request_id: '3715da7b-3fd8-42ac-a6c5-fd80363d1b62', created_at: at }
+          tables.computer_setup_operations.push(s)
+        }
+        return { data: structuredClone(s) }
+      }
+      if (name === 'computer_setup_record') {
+        Object.assign(s, { phase: args.p_status.phase, provider_revision: args.p_status.grant.revision, provider_status: structuredClone(args.p_status), last_synced_at: at })
+        if (args.p_status.phase === 'revoked' || args.p_status.device?.status === 'revoked') { s.desired_state = 'revoked'; e.status = 'revoked' }
+        if (s.desired_state === 'active' && args.p_status.phase === 'consumed') Object.assign(e, { status: 'verified', pc_device_id: args.p_status.device.id, verification_source: 'hub_enrollment', verified_by: null, verified_at: at })
+        return { data: structuredClone(s) }
+      }
+      if (name === 'computer_disconnect') {
+        Object.assign(e, { status: 'revoked', revoked_at: at })
+        if (s) s.desired_state = 'revoked'
+        for (const b of tables.support_device_bindings) b.revoked_at = at
+        return { data: structuredClone(e) }
+      }
+      if (name === 'computer_diagnostics_prepare') {
+        let a = tables.computer_diagnostic_authorizations.find(value => value.id === args.p_request)
+        if (a?.cancelled_at) return { data: null, error: { code: 'PT409', message: 'computer_diagnostics_closed' } }
+        a ||= { id: args.p_request, enrollment_id: e.id, organization_id: org, requested_by: args.p_actor, scope_kind: 'operator',
+          scope_evidence: args.p_evidence, policy_id: 'kocre-health-diagnostics-v1', expected_revision: s.provider_revision, expires_at: new Date(now + 86400000).toISOString(), confirmed_at: null, cancelled_at: null }
+        if (!tables.computer_diagnostic_authorizations.some(value => value.id === a.id)) tables.computer_diagnostic_authorizations.push(a)
+        return { data: structuredClone(a) }
+      }
+      if (name === 'computer_diagnostics_reconcile') {
+        const a = tables.computer_diagnostic_authorizations.find(value => !value.confirmed_at && !value.cancelled_at)
+        if (!a) return { data: { state: 'none' } }
+        if (Date.parse(a.expires_at) <= now) {
+          Object.assign(a, { cancelled_at: at, closure_reason: 'expired' })
+          return { data: { state: 'expired', authorization: structuredClone(a) } }
+        }
+        if (args.p_status.grant.active && args.p_status.grant.revision === a.expected_revision + 1 && args.p_status.grant.expiresAt === Date.parse(a.expires_at)) {
+          Object.assign(a, { confirmed_at: at, binding_id: binding })
+          return { data: { state: 'confirmed', authorization: structuredClone(a) } }
+        }
+        return { data: { state: 'pending', authorization: structuredClone(a) } }
+      }
+      if (name === 'computer_diagnostics_confirm') {
+        const a = tables.computer_diagnostic_authorizations.find(value => value.id === args.p_request)
+        Object.assign(a, { confirmed_at: at, binding_id: binding })
+        Object.assign(s, { provider_status: args.p_status, provider_revision: args.p_status.grant.revision, last_synced_at: at })
+        tables.support_device_bindings.push({ id: binding, organization_id: org, device_id: e.device_id, pc_device_id: e.pc_device_id,
+          approved_runbooks: ['health_diagnostics'], runbook_config: {}, approved_by: staffUser, scope_kind: 'operator', scope_evidence: a.scope_evidence,
+          expires_at: a.expires_at, provider_kind: 'integration', provider_enrollment_id: e.id, provider_integration_id: integrationId, provider_grant_revision: 1, revoked_at: null })
+        return { data: structuredClone(a) }
+      }
+      assert.fail(`Unexpected automatic fixture RPC: ${name}`)
+    },
+  })
+  const customerHandlers = createComputerHandlers({
+    requireUser: async () => ({ user: { id: user, email_confirmed_at: at }, profile: { id: user, organization_id: org, role: 'client' }, service: h.service }),
+    getEnrollmentPc: () => providerClient, enrollmentConfigured: () => true, getInvitation: () => invitation,
+    getPc: () => ({ listDevices: async () => [] }), configured: () => true, now: () => now,
+  })
+  return { ...h, calls, invitation, customerHandlers, revokeDevice() { provider.device.status = 'revoked'; provider.grant.active = false }, consume() {
+    provider.phase = 'consumed'; provider.consumedAt = now
+    provider.device = { id: pcDevice, platform: 'darwin', label: 'Test Mac', hostname: 'qa.example.test', status: 'online', lastSeen: now, capabilities: [] }
+  } }
+}
+
+test('automatic setup remains a marked internal qualification and ordinary customers retain assisted setup', async () => {
+  const h = automaticHarness({ internal: false })
+  const snapshot = await (await h.handlers.GET(request())).json()
+  assert.equal(snapshot.setup.mode, 'assisted'); assert.equal(snapshot.computers[0].setup.canPrepare, false)
+  const response = await h.handlers.POST(request({ action: 'prepare_setup', enrollmentId: enrollment, requestId: order }))
+  assert.equal(response.status, 409); assert.equal(h.calls.length, 0); assert.equal(h.rpcs.length, 0)
+})
+
+test('customer cannot select provider target, raw invitation, native policy, or approve diagnostics', async () => {
+  const h = automaticHarness()
+  for (const extra of [{ pcDeviceId: pcDevice }, { organizationId: foreignOrg }, { invitation: 'forged' }, { tools: ['process.exec'] }]) {
+    const response = await h.handlers.POST(request({ action: 'prepare_setup', enrollmentId: enrollment, requestId: order, ...extra }))
+    assert.equal(response.status, 400)
+  }
+  assert.equal((await h.handlers.POST(request({ action: 'authorize_diagnostics', enrollmentId: enrollment, requestId: order, scopeEvidence: 'Give me arbitrary access' }))).status, 403)
+  h.tables.computer_enrollments[0].organization_id = foreignOrg
+  assert.equal((await h.handlers.POST(request({ action: 'prepare_setup', enrollmentId: enrollment, requestId: order }))).status, 404)
+  assert.equal(h.calls.length, 0); assert.equal(h.rpcs.length, 0)
+})
+
+test('lost issue response recovers one original invitation and only its download response contains the secret', async () => {
+  const h = automaticHarness({ issueLost: true }), input = { action: 'prepare_setup', enrollmentId: enrollment, requestId: order }
+  const first = await h.handlers.POST(request(input)); assert.equal(first.status, 503)
+  assert.doesNotMatch(await first.text(), /PRIVATE_LOST_ISSUE/)
+  const recovered = await h.handlers.POST(request(input)); assert.equal(recovered.status, 200)
+  const body = await recovered.json(); assert.equal(body.installation.invitation, h.invitation)
+  assert.equal(body.installation.protocolVersion, 2); assert.equal(body.installation.url, 'https://hub.example.test')
+  assert.equal(body.installation.organizationId, org); assert.equal(body.installation.enrollmentId, enrollment)
+  assert.deepEqual(h.calls[0], h.calls[1]); assert.equal(h.tables.computer_setup_operations.length, 1)
+  const view = await (await h.handlers.GET(request())).json()
+  assert.equal(view.computers[0].setup.requestId, order); assert.equal(view.computers[0].setup.canPrepare, true)
+  assert.equal(view.computers[0].setup.runtime.available, false)
+  assert.ok(!JSON.stringify(view).includes(h.invitation)); assert.doesNotMatch(JSON.stringify(view), /invitation_hash|integration_id|pc_device_id|PRIVATE_SCOPE/)
+})
+
+test('reconciliation adopts the hub-proven computer while preserving truthful commercial readiness', async () => {
+  const h = automaticHarness()
+  await h.handlers.POST(request({ action: 'prepare_setup', enrollmentId: enrollment, requestId: order }))
+  h.consume()
+  const response = await h.handlers.POST(request({ action: 'reconcile_setup', enrollmentId: enrollment }))
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.equal(body.computer.status, 'verified'); assert.equal(body.computer.verificationSource, 'hub_enrollment')
+  assert.equal(body.computer.connection.state, 'online'); assert.equal(body.computer.setup.phase, 'verified')
+  assert.equal(body.computer.support.state, 'unavailable'); assert.equal(h.tables.organizations[0].support_ready, false)
+  assert.equal(h.tables.computer_enrollments[0].verified_by, null)
+  assert.ok(!JSON.stringify(body).includes(pcDevice)); assert.ok(!JSON.stringify(body).includes(h.invitation))
+  h.tables.computer_setup_operations[0].last_synced_at = new Date(now - 61000).toISOString()
+  const stale = await (await h.handlers.GET(request())).json()
+  assert.equal(stale.computers[0].connection.state, 'unavailable')
+})
+
+test('disconnect blocks Kocre immediately and retries the original provider revoke after interruption', async () => {
+  const h = automaticHarness({ revokeLost: true })
+  await h.handlers.POST(request({ action: 'prepare_setup', enrollmentId: enrollment, requestId: order }))
+  h.consume(); await h.handlers.POST(request({ action: 'reconcile_setup', enrollmentId: enrollment }))
+  const first = await (await h.handlers.POST(request({ action: 'disconnect', enrollmentId: enrollment }))).json()
+  assert.equal(first.success, true); assert.equal(first.providerPending, true)
+  assert.equal(first.computer.status, 'revoked'); assert.equal(first.computer.setup.phase, 'disconnecting')
+  const second = await (await h.handlers.POST(request({ action: 'reconcile_setup', enrollmentId: enrollment }))).json()
+  assert.equal(second.computer.setup.phase, 'revoked')
+  const revokes = h.calls.filter(call => call.method === 'revoke')
+  assert.equal(revokes.length, 2); assert.deepEqual(revokes[0].input, revokes[1].input)
+})
+
+test('staff authorization provisions only the saved health policy with finite expiry and real approver', async () => {
+  const h = automaticHarness({ staff: true })
+  await h.handlers.POST(request({ action: 'prepare_setup', enrollmentId: enrollment, requestId: order }, { staff: true }))
+  h.consume(); await h.handlers.POST(request({ action: 'reconcile_setup', enrollmentId: enrollment }, { staff: true }))
+  const input = { action: 'authorize_diagnostics', enrollmentId: enrollment, requestId: binding, scopeEvidence: 'Internal QA: run read-only health diagnostics on this exact test endpoint.' }
+  const response = await h.handlers.POST(request(input, { staff: true })); assert.equal(response.status, 200)
+  const body = await response.json(), grant = h.calls.find(call => call.method === 'grant')
+  assert.equal(body.computer.setup.grant.state, 'active'); assert.equal(body.computer.support.state, 'available')
+  assert.equal(grant.input.policyId, 'kocre-health-diagnostics-v1'); assert.equal(grant.input.expiresAt, now + 86400000)
+  assert.equal(grant.input.deviceId, pcDevice)
+  assert.equal(h.tables.support_device_bindings[0].approved_by, staffUser)
+  assert.equal(h.tables.organizations[0].support_ready, false)
+  h.tables.organizations[0].is_internal_test = false
+  const changed = await (await h.handlers.GET(request(undefined, { staff: true }))).json()
+  assert.equal(changed.computers[0].support.state, 'unavailable')
+  assert.equal(changed.computers[0].setup.canAuthorizeDiagnostics, false)
+})
+
+test('same-org customer recovers an admin-issued connection file without a new issue or issuer impersonation', async () => {
+  const h = automaticHarness({ staff: true })
+  await h.handlers.POST(request({ action: 'prepare_setup', enrollmentId: enrollment, requestId: order }, { staff: true }))
+  const view = await (await h.customerHandlers.GET(request())).json()
+  assert.equal(view.computers[0].setup.canPrepare, false); assert.equal(view.computers[0].setup.canDownload, true)
+  assert.equal(view.computers[0].setup.requestId, null)
+  const response = await h.customerHandlers.POST(request({ action: 'download_setup', enrollmentId: enrollment }))
+  assert.equal(response.status, 200); assert.equal((await response.json()).installation.invitation, h.invitation)
+  assert.equal(h.calls.filter(call => call.method === 'issue').length, 1)
+  assert.equal(h.tables.computer_setup_operations[0].requested_by, staffUser)
+  assert.equal(h.rpcs.filter(call => call.name === 'computer_setup_prepare').length, 1)
+  assert.equal(h.rpcs.at(-1).args.p_actor, user)
+})
+
+test('lost grant response is reconciled to the original successful authorization without reissuing', async () => {
+  const h = automaticHarness({ staff: true, grantLost: true })
+  await h.handlers.POST(request({ action: 'prepare_setup', enrollmentId: enrollment, requestId: order }, { staff: true }))
+  h.consume(); await h.handlers.POST(request({ action: 'reconcile_setup', enrollmentId: enrollment }, { staff: true }))
+  const response = await h.handlers.POST(request({ action: 'authorize_diagnostics', enrollmentId: enrollment, requestId: binding, scopeEvidence: 'Explicit internal QA health checks for the test endpoint.' }, { staff: true }))
+  assert.equal(response.status, 200)
+  assert.equal(h.calls.filter(call => call.method === 'grant').length, 1)
+  assert.equal(h.tables.computer_diagnostic_authorizations[0].confirmed_at, at)
+})
+
+test('expired pending authorization returns a terminal reconciled result and permits a fresh approval', async () => {
+  const h = automaticHarness({ staff: true })
+  await h.handlers.POST(request({ action: 'prepare_setup', enrollmentId: enrollment, requestId: order }, { staff: true }))
+  h.consume(); await h.handlers.POST(request({ action: 'reconcile_setup', enrollmentId: enrollment }, { staff: true }))
+  h.tables.computer_diagnostic_authorizations.push({ id: binding, enrollment_id: enrollment, organization_id: org, requested_by: staffUser,
+    scope_kind: 'operator', scope_evidence: 'Earlier exact QA approval whose finite time has expired.', expected_revision: 0,
+    policy_id: 'kocre-health-diagnostics-v1', expires_at: new Date(now - 1).toISOString(), confirmed_at: null, cancelled_at: null })
+  const input = { action: 'authorize_diagnostics', enrollmentId: enrollment, requestId: binding, scopeEvidence: 'Earlier exact QA approval whose finite time has expired.' }
+  const response = await h.handlers.POST(request(input, { staff: true }))
+  assert.equal(response.status, 409); assert.equal((await response.json()).code, 'computer_diagnostics_closed')
+  assert.equal(h.calls.filter(call => call.method === 'grant').length, 0)
+  assert.equal(h.tables.computer_diagnostic_authorizations[0].closure_reason, 'expired')
+  const next = await h.handlers.POST(request({ ...input, requestId: device }, { staff: true }))
+  assert.equal(next.status, 200)
+  assert.equal(h.calls.filter(call => call.method === 'grant').length, 1)
+})
+
+test('an owner-revoked endpoint is terminal even while its enrollment phase remains consumed', async () => {
+  const h = automaticHarness({ staff: true })
+  await h.handlers.POST(request({ action: 'prepare_setup', enrollmentId: enrollment, requestId: order }, { staff: true }))
+  h.consume(); await h.handlers.POST(request({ action: 'reconcile_setup', enrollmentId: enrollment }, { staff: true }))
+  h.revokeDevice()
+  const response = await h.handlers.POST(request({ action: 'authorize_diagnostics', enrollmentId: enrollment, requestId: binding, scopeEvidence: 'Read-only health diagnostics for internal QA only.' }, { staff: true }))
+  assert.equal(response.status, 409)
+  assert.equal((await response.json()).code, 'computer_enrollment_revoked')
+  assert.equal(h.calls.filter(call => call.method === 'grant').length, 0)
+  assert.equal(h.tables.computer_diagnostic_authorizations.length, 0)
+  const view = await (await h.handlers.GET(request(undefined, { staff: true }))).json()
+  assert.equal(view.computers[0].setup.canAuthorizeDiagnostics, false)
+  assert.equal(view.computers[0].setup.phase, 'disconnecting')
 })

@@ -66,6 +66,15 @@ export function normalizeBinding(binding, job, runbookId, now) {
       normalized.scopeKind === 'service_order' && !UUID.test(normalized.serviceOrderId || '')) rejectExecution('EXECUTION_SCOPE_UNVERIFIED')
   const expiry = Date.parse(normalized.expiresAt)
   if (normalized.revokedAt !== null || !Number.isFinite(expiry) || expiry <= now) rejectExecution('EXECUTION_SCOPE_EXPIRED')
+  // Include integration routing in the immutable execution fingerprint. A
+  // renewed or replaced grant must be selected through a fresh binding/job.
+  if (binding.provider_kind === 'integration') {
+    if (!UUID.test(binding.provider_enrollment_id || '') || !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(binding.provider_integration_id || '') ||
+      !Number.isSafeInteger(binding.provider_grant_revision) || binding.provider_grant_revision < 1 ||
+      normalized.approvedRunbooks.length !== 1 || normalized.approvedRunbooks[0] !== RUNBOOKS.HEALTH) rejectExecution('EXECUTION_SCOPE_UNVERIFIED')
+    normalized.provider = { kind: 'integration', enrollmentId: binding.provider_enrollment_id,
+      integrationId: binding.provider_integration_id, grantRevision: binding.provider_grant_revision }
+  } else if (binding.provider_kind !== undefined && binding.provider_kind !== 'legacy') rejectExecution('EXECUTION_SCOPE_UNVERIFIED')
   return normalized
 }
 

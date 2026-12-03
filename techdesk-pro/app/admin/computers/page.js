@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { SERVICE_CATALOG } from '../../../lib/service-catalog.js'
+import { saveComputerSetupDownload } from '../../../lib/computer-setup-download.mjs'
 
 const styles = {
   panel: { padding: 22, border: '1px solid var(--border)', borderRadius: 14, background: '#fff', marginBottom: 18 },
@@ -21,7 +22,11 @@ function pendingKey(viewerId, organizationId) {
 }
 function date(value) { return value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('en-US') : 'Not recorded' }
 function statusLabel(computer) {
+  if (computer.setup?.phase === 'disconnecting') return 'Access blocked · cleanup pending'
   if (computer.status === 'revoked') return 'Disconnected'
+  if (computer.setup?.phase === 'expired') return 'Connection file expired'
+  if (computer.setup?.phase === 'invited') return 'Invitation ready'
+  if (computer.setup?.phase === 'consumed') return 'Installation awaiting verification'
   if (computer.status === 'requested') return 'Setup requested'
   if (computer.connection?.state === 'online') return 'Verified · connected'
   if (computer.connection?.state === 'offline') return 'Verified · offline'
@@ -53,6 +58,7 @@ export default function AdminComputersPage() {
   const [existingDeviceId, setExistingDeviceId] = useState('')
   const [targets, setTargets] = useState({})
   const [attestations, setAttestations] = useState({})
+  const [diagnosticEvidence, setDiagnosticEvidence] = useState({})
   const [confirmDisconnect, setConfirmDisconnect] = useState(null)
   const sequence = useRef(0)
   const writing = useRef(false)
@@ -64,11 +70,11 @@ export default function AdminComputersPage() {
     const key = pendingKey(scope.viewerId, scope.organizationId)
     if (pendingScope.current && pendingScope.current.key !== key) {
       setName(''); setPlatform('win32'); setBasis('service_order'); setScopeEvidence(''); setExistingDeviceId('')
-      setTargets({}); setAttestations({}); setConfirmDisconnect(null); setActionError(''); setNotice('')
+      setTargets({}); setAttestations({}); setDiagnosticEvidence({}); setConfirmDisconnect(null); setActionError(''); setNotice('')
     }
     const raw = window.sessionStorage.getItem(key)
     const saved = raw ? JSON.parse(raw) : null
-    if (saved && (saved.version !== 1 || saved.viewerId !== scope.viewerId || saved.organizationId !== scope.organizationId || saved.request?.organizationId !== scope.organizationId || !['register', 'verify', 'disconnect'].includes(saved.request?.action))) {
+    if (saved && (saved.version !== 1 || saved.viewerId !== scope.viewerId || saved.organizationId !== scope.organizationId || saved.request?.organizationId !== scope.organizationId || !['register', 'verify', 'disconnect', 'prepare_setup', 'download_setup', 'reconcile_setup', 'authorize_diagnostics'].includes(saved.request?.action))) {
       throw new Error('The saved computer request could not be restored. Review its outcome before creating a new request.')
     }
     pendingScope.current = { ...scope, key }
@@ -82,7 +88,9 @@ export default function AdminComputersPage() {
       } else if (saved.request.action === 'verify') {
         setTargets((previous) => ({ ...previous, [saved.request.enrollmentId]: saved.request.pcDeviceId }))
         setAttestations((previous) => ({ ...previous, [saved.request.enrollmentId]: true }))
-      } else setConfirmDisconnect(saved.request.enrollmentId)
+      } else if (saved.request.action === 'authorize_diagnostics') {
+        setDiagnosticEvidence(previous => ({ ...previous, [saved.request.enrollmentId]: saved.request.scopeEvidence || '' }))
+      } else if (saved.request.action === 'disconnect') setConfirmDisconnect(saved.request.enrollmentId)
     }
   }
 
@@ -126,7 +134,7 @@ export default function AdminComputersPage() {
     ++sequence.current
     setOrganizationId(id); setData(null); setNotice(''); setLoadError(''); setActionError('')
     setName(''); setPlatform('win32'); setBasis('service_order'); setOrderId(''); setScopeEvidence(''); setExistingDeviceId('')
-    setTargets({}); setAttestations({}); setConfirmDisconnect(null)
+    setTargets({}); setAttestations({}); setDiagnosticEvidence({}); setConfirmDisconnect(null)
     load(id)
   }
 
@@ -158,18 +166,30 @@ export default function AdminComputersPage() {
       const result = await response.json().catch(() => null)
       definitiveRefusal = [400, 403, 404, 409, 422].includes(response.status) && Boolean(result?.error) && result?.code !== 'computer_inventory_limit'
       if (!response.ok || !result?.success || !result.computer?.id) throw new Error(result?.error || 'The change could not be confirmed.')
+      if (['prepare_setup', 'download_setup'].includes(request.action) && result.installation) {
+        const selected = data.computers.find(computer => computer.id === request.enrollmentId)
+        saveComputerSetupDownload(result.installation, { organizationId: requestedOrganization, enrollmentId: request.enrollmentId, platform: selected?.platform })
+      }
+      if (['prepare_setup', 'download_setup'].includes(request.action) && !result.installation && !['consumed', 'verified', 'expired', 'revoked', 'disconnecting'].includes(result.computer.setup?.phase)) throw new Error('The connection file could not be confirmed. Retry this same request.')
       window.sessionStorage.removeItem(scope.key)
       pending.current = null
       setUncertain(false)
       setConfirmDisconnect(null)
       if (request.action === 'register') {
         setName(''); setScopeEvidence(''); setExistingDeviceId('')
-        setNotice('Setup request saved. Verify the exact connected computer when assisted setup is complete.')
+        setNotice(result.computer.setup?.mode === 'automatic' ? 'Setup request saved. Prepare the connection file for this computer below.' : 'Setup request saved. Verify the exact connected computer when assisted setup is complete.')
       } else if (request.action === 'verify') {
         setTargets((previous) => ({ ...previous, [request.enrollmentId]: '' }))
         setAttestations((previous) => ({ ...previous, [request.enrollmentId]: false }))
         setNotice('Computer identity and connection verified. Approved support scope is shown separately below.')
-      } else setNotice('Enrollment disconnected. Future Kocre work is blocked; an action already started may still finish.')
+      } else if (['prepare_setup', 'download_setup'].includes(request.action)) {
+        setNotice(result.installation ? 'The connection file is ready. Use the compatible Kocre Support installation, then reconcile its status below.' : 'This setup request has progressed. Its current installation status is shown below.')
+      } else if (request.action === 'authorize_diagnostics') {
+        setDiagnosticEvidence(previous => ({ ...previous, [request.enrollmentId]: '' }))
+        setNotice(result.computer.setup?.grant?.state === 'active' ? 'Diagnostic authorization is active. Only the approved health checks are available through this scope.' : 'Diagnostic authorization was recorded. Confirm the saved authorization below to check its result.')
+      } else if (request.action === 'reconcile_setup') {
+        setNotice(result.computer.setup?.phase === 'disconnecting' ? 'Future Kocre work is blocked. Provider disconnection remains pending.' : 'Setup and authorization status reconciled. Review the current state below.')
+      } else setNotice(result.computer.setup?.phase === 'disconnecting' ? 'Future Kocre work is blocked. Provider disconnection remains pending; an action already started may still finish.' : 'Enrollment disconnected. Future Kocre work is blocked; an action already started may still finish.')
       await load(requestedOrganization)
     } catch (error) {
       if (definitiveRefusal) {
@@ -263,6 +283,8 @@ export default function AdminComputersPage() {
           const choices = connectedDevices.filter((device) => device.platform === computer.platform && device.status === 'online')
           const target = targets[computer.id] || ''
           const eligibleTarget = choices.some((device) => device.id === target)
+          const pendingDiagnostic = Boolean(computer.setup?.diagnosticRequestId)
+          const diagnosticText = pendingDiagnostic ? computer.setup.diagnosticEvidence || '' : diagnosticEvidence[computer.id] || ''
           return <article key={computer.id} style={styles.panel}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', alignItems: 'start' }}>
               <div style={{ minWidth: 0 }}>
@@ -274,6 +296,7 @@ export default function AdminComputersPage() {
             <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12, margin: '18px 0', fontSize: '.85rem' }}>
               <div><dt style={styles.muted}>Setup requested</dt><dd style={{ margin: '3px 0 0' }}>{date(computer.createdAt)}</dd></div>
               <div><dt style={styles.muted}>Verified</dt><dd style={{ margin: '3px 0 0' }}>{date(computer.verifiedAt)}</dd></div>
+              {computer.verificationSource && <div><dt style={styles.muted}>Verification</dt><dd style={{ margin: '3px 0 0' }}>{computer.verificationSource === 'hub_enrollment' ? 'Authenticated installation receipt' : 'Staff verification'}</dd></div>}
               {computer.status === 'verified' && <>
                 <div><dt style={styles.muted}>Last seen</dt><dd style={{ margin: '3px 0 0' }}>{date(computer.connection?.lastSeenAt)}</dd></div>
                 <div><dt style={styles.muted}>Connection checked</dt><dd style={{ margin: '3px 0 0' }}>{date(computer.connection?.checkedAt)}</dd></div>
@@ -285,7 +308,38 @@ export default function AdminComputersPage() {
               {computer.status !== 'revoked' && computer.support?.expiresAt && <p style={{ ...styles.muted, margin: '4px 0 0' }}>Scope expires: {date(computer.support.expiresAt)}</p>}
             </div>
 
-            {computer.status === 'requested' && <div style={{ marginTop: 18 }}>
+            {computer.setup?.mode === 'automatic' && <div style={{ marginTop: 18, padding: 16, borderRadius: 9, background: '#f8fafb' }}>
+              <h4 style={{ fontSize: '1rem', margin: '0 0 8px' }}>Customer installation</h4>
+              <p style={{ ...styles.muted, margin: 0 }}>{computer.setup.phase === 'disconnecting'
+                ? 'Local Kocre access is blocked. Confirm provider revocation before treating the disconnection as complete.'
+                : computer.setup.phase === 'expired'
+                  ? 'The invitation expired. Cancel this setup and create a new request to issue a fresh connection file.'
+                  : computer.status === 'verified'
+                    ? 'The installation identity is verified. Diagnostic authorization and commercial support readiness are recorded separately.'
+                    : 'The connection file belongs to this organization and computer request. The installation receipt will verify its identity automatically.'}</p>
+              {(computer.setup.message || computer.setup.runtime?.message) && <p style={{ ...styles.muted, margin: '8px 0 0' }}>{computer.setup.message || computer.setup.runtime.message}</p>}
+              {computer.setup.expiresAt && <p style={{ ...styles.muted, margin: '8px 0 0' }}>Invitation expires: {date(computer.setup.expiresAt)}</p>}
+              {computer.setup.grant?.state && <p style={{ ...styles.muted, margin: '8px 0 0' }}>Connection permission: <strong>{computer.setup.grant.state}</strong>{computer.setup.grant.expiresAt ? ' · expires ' + date(computer.setup.grant.expiresAt) : ''}</p>}
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+                {computer.setup.canDownload ? <button type="button" style={styles.button} disabled={disabled} onClick={() => submit({ action: 'download_setup', organizationId, enrollmentId: computer.id })}>{busy ? 'Preparing…' : 'Download connection file again'}</button> : computer.setup.canPrepare && <button type="button" style={styles.button} disabled={disabled} onClick={() => submit({ action: 'prepare_setup', requestId: computer.setup.requestId || crypto.randomUUID(), organizationId, enrollmentId: computer.id })}>{busy ? 'Preparing…' : 'Prepare connection file'}</button>}
+                {computer.setup.canReconcile && <button type="button" style={styles.secondary} disabled={disabled} onClick={() => submit({ action: 'reconcile_setup', organizationId, enrollmentId: computer.id })}>{busy ? 'Checking…' : computer.setup.phase === 'disconnecting' ? 'Confirm provider disconnection' : 'Reconcile setup'}</button>}
+              </div>
+              {computer.setup.canAuthorizeDiagnostics && <form style={{ marginTop: 18 }} onSubmit={event => {
+                event.preventDefault()
+                if (disabled || diagnosticText.trim().length < 20) return
+                submit({ action: 'authorize_diagnostics', requestId: computer.setup.diagnosticRequestId || crypto.randomUUID(), organizationId, enrollmentId: computer.id, scopeEvidence: diagnosticText.trim() })
+              }}>
+                <div style={styles.field}>
+                  <label htmlFor={'diagnostic-evidence-' + computer.id}>Diagnostic scope and authorization evidence</label>
+                  <textarea id={'diagnostic-evidence-' + computer.id} minLength={20} maxLength={2000} required rows={3} disabled={disabled || pendingDiagnostic} value={diagnosticText} onChange={event => setDiagnosticEvidence(previous => ({ ...previous, [computer.id]: event.target.value }))} placeholder="Record the approved internal test or service scope for these health checks." style={{ ...styles.input, resize: 'vertical' }} />
+                </div>
+                <p style={{ ...styles.muted, margin: '0 0 12px' }}>This authorizes the qualified health checks for 24 hours. Payment, agreements, and commercial support readiness retain their actual status.</p>
+                {pendingDiagnostic && <p style={{ ...styles.muted, margin: '0 0 12px' }}>A saved authorization is waiting for confirmation. This retries its original scope and expiry.</p>}
+                <button type="submit" style={styles.button} disabled={disabled || diagnosticText.trim().length < 20}>{busy ? 'Saving…' : pendingDiagnostic ? 'Confirm diagnostic authorization' : 'Authorize health diagnostics'}</button>
+              </form>}
+            </div>}
+
+            {computer.status === 'requested' && computer.setup?.mode !== 'automatic' && <div style={{ marginTop: 18 }}>
               <h4 style={{ fontSize: '1rem', margin: '0 0 8px' }}>Verify connected computer</h4>
               <p style={{ ...styles.muted, margin: '0 0 12px' }}>Complete assisted setup first, then select the exact computer belonging to this organization. Verification records its identity and connection; support permissions are reviewed separately.</p>
               {choices.length ? <>
