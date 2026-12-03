@@ -53,15 +53,133 @@
       "pass": 3,
       "fail": 0,
       "description": "exact43-character invitation, binding, expiry and secret-field exclusions"
+    },
+    "additionalNativeMacHelperGuards": {
+      "includedIn420ApplicationTests": false,
+      "totalTests": 11,
+      "operator": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "skip": 0,
+        "logSha256": "445fc1f623dbcd006c67e5bb1b4fafce93293dc31ca49697814097684e1acbe7",
+        "scope": "bounded real-operator authorization, exact request replay and private file guards"
+      },
+      "atlas": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "skip": 0,
+        "logSha256": "44e3732b2f0945efa2d5e6b88cfd28c9a78ccd65d893166c59882457352ffdb9",
+        "scope": "one ordinary-customer message, read-only database correlation and exact native result proof"
+      },
+      "note": "These gates ran separately after the frozen 420-test application suite; no combined 431-test run is claimed."
+    },
+    "additionalNativePersonalCommandsHelperGuards": {
+      "includedIn420ApplicationTests": false,
+      "includedIn11KocreHelperGuards": false,
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skip": 0,
+      "logSha256": "19218cb856855a43f560d5dc4e7d33b0640a0340f30d1c316f05f384f231d87c",
+      "scope": "bounded Atlas server and original native runtime qualification fixtures"
+    },
+    "personalCommandsHostedCi": {
+      "runId": 47064057260,
+      "sourceCommit": "8be1a6c910e35e6c8ba936896a43eb07eb6bc61b",
+      "url": "https://github.com/kkoly10/personal-commands/actions/runs/47064057260",
+      "cloudJob": "passed",
+      "nativeMacTestStep": "passed",
+      "macHighSeverityDependencyAudit": "failed",
+      "linuxPortableNpmTest": "failed",
+      "failureProvenance": "confirmed pre-existing baseline dependency and browser-test issues",
+      "allCiPassed": false,
+      "kocreFailureAttributed": false,
+      "scope": "separate CI observation; does not replace frozen native gates or hosted qualification",
+      "provenanceEvidence": "https://github.com/kkoly10/personal-commands/blob/main/docs/evidence/2026-12-03/kocre-managed-enrollment/ci-release-review.json",
+      "baselineComparison": {
+        "commit": "4c8fe0846e9e402f104846b35afeae16abf5321a",
+        "releasedCommit": "8be1a6c910e35e6c8ba936896a43eb07eb6bc61b",
+        "byteIdenticalScopes": [
+          "package manifest",
+          "lockfile",
+          "Chromium browser implementation",
+          "session implementation",
+          "managed-browser-recovery test"
+        ]
+      },
+      "nativeMacTests": {
+        "pass": 1822,
+        "fail": 0,
+        "skip": 284
+      },
+      "linuxPortableTests": {
+        "pass": 1722,
+        "fail": 1,
+        "skip": 374,
+        "failingTest": "managed-browser-recovery",
+        "failureCode": "BROWSER_PROFILE_ABSENCE_UNVERIFIED",
+        "timingRaceHypothesisConfirmed": false,
+        "timingRaceReproducedOnLinux": false
+      },
+      "dependencyAudit": [
+        {
+          "package": "tar",
+          "baselineVersion": "7.5.22",
+          "severity": "high",
+          "reportedUpgradeTarget": "8.1.0",
+          "majorVersionChange": true
+        },
+        {
+          "package": "ws",
+          "baselineVersion": "8.22.0",
+          "severity": "high",
+          "reportedUpgradeTarget": "8.23.1",
+          "majorVersionChange": false
+        },
+        {
+          "package": "hono",
+          "baselineVersion": "4.13.13",
+          "severity": "moderate",
+          "reportedUpgradeTarget": "4.13.16",
+          "majorVersionChange": false
+        }
+      ],
+      "dependencyUpgrade": {
+        "bundledWithEnrollmentChange": false,
+        "requiresSeparateFocusedQualification": true,
+        "releaseArchiveAndPackagerTarUseRequiresCompatibilityReview": true
+      },
+      "broaderCiGate": "failed",
+      "publicInstallerReleaseGated": true
     }
   },
   "release": {
-    "status": "databases_applied_code_deployment_pending",
+    "status": "released_hosted_internal_source_runtime_qualified",
     "kocreMigrationSha256": "eae2cf9e51010acfc9e2664396413fc5aa3dbf4dbddf3b1da9e5e83d0921650e",
     "kocreWrapperSha256": "26b90dcf42ecdf2744478956ebae4e6da616ad9d647ab53431a4998fc9a90658",
     "hubMigrationSha256": "ad370fcc165c0728ff4e762fdf46e64b014f1fc84d06921685d6f85aae2fcb00",
     "hubWrapperSha256": "434c565ab8b43e39035f5af4d14519d3d4cb0b3c9b06fac5b5fee8f3a18fbefb",
-    "databaseEvidence": "AUTOMATIC_ENROLLMENT_DATABASE_RELEASE.json"
+    "databaseEvidence": "AUTOMATIC_ENROLLMENT_DATABASE_RELEASE.json",
+    "deployments": {
+      "kocre": {
+        "commit": "41b3cbb794bc3a8628880cd83e7032093283cce4",
+        "pullRequest": 51,
+        "deploymentId": "dpl_5YLYLWrGXn6ytoe4BpXKkj6ZjRMa",
+        "canonicalUrl": "https://kocreit.com",
+        "observedState": "READY"
+      },
+      "personalCommands": {
+        "commit": "8be1a6c910e35e6c8ba936896a43eb07eb6bc61b",
+        "pullRequest": 160,
+        "deploymentId": "dpl_95TMiedAKMPFRK6UcxyYL8jCePmp",
+        "canonicalUrl": "https://personal-commands-connection.vercel.app",
+        "observedState": "READY"
+      }
+    },
+    "hostedEvidence": "AUTOMATIC_ENROLLMENT_HOSTED_2026-12-03.json",
+    "databaseEvidenceCheckpoint": "historical migration-time readback; later code deployment and trial are recorded in hostedEvidence"
   },
   "boundaries": {
     "automaticCustomerSetupEnabled": false,
@@ -70,6 +188,100 @@
     "signedPublicV2InstallerQualified": false,
     "existingEndpointIdentitiesReplaced": false,
     "commercialReadinessInvented": false,
-    "providerRevokeRetry": "explicit portal reconciliation"
+    "providerRevokeRetry": "explicit portal reconciliation",
+    "isolatedMacSourceRuntimeQualified": true,
+    "atlasHealthPathQualified": true,
+    "customerRevocationQualified": true,
+    "grantActiveAtTrialCompletion": false,
+    "paymentOrAgreementEvidenceInvented": false,
+    "persistentBackgroundServiceQualified": false,
+    "freshInstallRestartReinstallUpdateUninstallLifecycleQualified": false,
+    "macPackagingQualified": false,
+    "fullEndpointMonitoringQualified": false,
+    "unattendedDesktopControlQualified": false,
+    "atlasRuntimeRecovery": "bounded same-session packet retransmission; completed history is read-only; interrupted budgets never reopen"
+  },
+  "hostedQualification": {
+    "status": "qualified",
+    "scope": "hosted_internal_customer_and_isolated_native_macos_source_runtime",
+    "evidence": "AUTOMATIC_ENROLLMENT_HOSTED_2026-12-03.json",
+    "organizationId": "4650f892-80da-404c-a17a-0b1e10ea5eb1",
+    "enrollmentId": "9f1111e8-6528-4c67-9540-e0182ae88dc5",
+    "kocreDeviceId": "da1b2249-060c-46bd-a53f-8ff0a3fa85ba",
+    "pcDeviceId": "7e3eb599-9aef-4b4c-8a62-efac91835e19",
+    "customerPrepare": "passed",
+    "endpointEnrollment": {
+      "passed": true,
+      "liveLostResponseRecovery": true
+    },
+    "operatorAuthorization": {
+      "passed": true,
+      "actorId": "b15d8d24-3c0e-4044-853d-291cd0c71627",
+      "scopeKind": "operator",
+      "policyId": "kocre-health-diagnostics-v1",
+      "bindingId": "8d51b927-180d-41dd-9b4b-e240c0593ebe",
+      "originalGrantRevision": 1,
+      "originalGrantExpiresAt": "2026-12-04T08:23:36.126Z",
+      "browserApprovalClaimed": false,
+      "grantActiveAtCompletion": false
+    },
+    "directNativeDiagnostics": {
+      "passed": true,
+      "tools": [
+        "system.health",
+        "system.info"
+      ]
+    },
+    "customerOnlineVerification": {
+      "passed": true,
+      "observedWhileRuntimeServing": true,
+      "earlierOfflineAssertionCorrectlyFailed": true,
+      "permanentAvailabilityClaimed": false
+    },
+    "atlas": {
+      "passed": true,
+      "ordinaryCustomerUi": true,
+      "originalMessageCount": 1,
+      "conversationId": "8eb2eb4b-af11-4079-82db-fd78e75fe81e",
+      "jobId": "639de84f-78d0-4060-ad9c-12db99015b8c",
+      "ticketId": "6a1f7ff0-c553-4c0b-bce4-6d15f8f662e8",
+      "deviceOperationCount": 2,
+      "mutatingDeviceOperations": 0,
+      "nativeResultHashesMatched": true,
+      "runtimeClosed": true,
+      "resultCode": "HEALTH_OBSERVED",
+      "jobState": "waiting_customer",
+      "ticketState": "waiting_on_client",
+      "resolved": false
+    },
+    "revocation": {
+      "customerUiPassed": true,
+      "providerNegativeCheckPassed": true,
+      "capabilitiesDenied": true,
+      "newHealthCallDenied": true,
+      "denialCode": "INTEGRATION_ENROLLMENT_REVOKED",
+      "negativeRequestAbsent": true,
+      "finalGrantRevision": 2,
+      "finalGrantActive": false,
+      "retainedResultHashesMatched": 4,
+      "negativeEndpointExecution": false,
+      "runtimeClosed": true
+    },
+    "finalPreservationReadback": {
+      "completedAt": "2026-12-03T08:35:43.446Z",
+      "evidence": "AUTOMATIC_ENROLLMENT_HOSTED_2026-12-03.json",
+      "originalOwnerDeviceCount": 3,
+      "originalOwnerIdsPlatformsAndUnrevokedStatePreserved": true,
+      "ownerDispatcherSha256": "07b7e20592ac1ea525abee6aec244242fd0e3a6275c00f3dbc9457f42dbcb6e2",
+      "ownerDispatcherUnchanged": true,
+      "completedQaHubRequests": 4,
+      "kocreEnrollmentRevoked": true,
+      "kocreBindingRevoked": true,
+      "waitingCustomerJobs": 1,
+      "completedNonmutatingOperations": 2,
+      "organizationActive": true,
+      "organizationInternalTest": true,
+      "organizationSupportReady": false
+    }
   }
 }
