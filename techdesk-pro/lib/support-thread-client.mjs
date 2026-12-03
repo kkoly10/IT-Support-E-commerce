@@ -138,6 +138,16 @@ export function mergeSupportSnapshot(previous, incoming, { older = false, preser
   return next
 }
 
+export function conversationPresentation({ conversation, ticket } = {}) {
+  const status = ticket?.status
+  return {
+    title: ticket?.title?.trim() || conversation?.title?.trim() || null,
+    statusLabel: status === 'resolved' ? 'Resolved' : status === 'closed' ? 'Closed'
+      : conversation?.controlMode === 'human' ? 'With Kocre support'
+      : status?.replaceAll('_', ' ') || 'Conversation',
+  }
+}
+
 export function workPresentation(snapshot) {
   const ticketStatus = snapshot?.ticket?.status
   // Customer completion follows the authoritative ticket. A previous job can

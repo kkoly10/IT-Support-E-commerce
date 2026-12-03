@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { submitSupportCommand, submitSupportBatch, readSupportState, mergeSupportMessages, mergeSupportSnapshot, acknowledgedPendingMessage, workPresentation } from '../lib/support-thread-client.mjs'
+import { submitSupportCommand, submitSupportBatch, readSupportState, mergeSupportMessages, mergeSupportSnapshot, acknowledgedPendingMessage, conversationPresentation, workPresentation } from '../lib/support-thread-client.mjs'
 
 function storage() {
   const data = new Map()
@@ -101,6 +101,19 @@ test('customer completion supersedes a previous human-queue summary without chan
     assert.equal(snapshot.work.state, 'human_owned')
     assert.deepEqual(snapshot.availableActions, ['still_broken'])
   }
+})
+
+test('linked ticket title and terminal status lead customer displays while active human ownership and unlinked conversation titles remain accurate', () => {
+  const conversation = Object.freeze({ title: 'A general restart question', controlMode: 'human' })
+  for (const status of ['resolved', 'closed']) {
+    const ticket = Object.freeze({ title: 'Outlook desktop disconnected; webmail works', status })
+    assert.deepEqual(conversationPresentation({ conversation, ticket }), {
+      title: ticket.title, statusLabel: status === 'resolved' ? 'Resolved' : 'Closed',
+    })
+    assert.equal(conversation.controlMode, 'human')
+  }
+  assert.equal(conversationPresentation({ conversation, ticket: { title: 'Outlook issue', status: 'open' } }).statusLabel, 'With Kocre support')
+  assert.deepEqual(conversationPresentation({ conversation: { title: 'A general question', controlMode: 'ai' } }), { title: 'A general question', statusLabel: 'Conversation' })
 })
 
 test('a late GET cannot undo a confirmed takeover and polling cannot reset older-history pagination', () => {

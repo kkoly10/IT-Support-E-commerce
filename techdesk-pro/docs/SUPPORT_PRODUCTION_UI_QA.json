@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "completedAtUtc": "2026-12-03T00:11:11Z",
+  "clientTimezone": "America/New_York",
+  "clientDate": "2026-12-02",
+  "environment": "production",
+  "origin": "https://kocreit.com",
+  "release": {
+    "commit": "d1a2ffd63a0c925bc961335a48bb6f5ea08f5a46",
+    "deploymentId": "dpl_6Ljxaa3oHP3dZ7tFzvsgj35rHmbo",
+    "provenance": "Release identifiers supplied by the coordinating release agent; the workflows below were independently observed in the live browser."
+  },
+  "result": "PASS",
+  "scope": "Desktop customer portal, existing authenticated QA client in lead/no-service lifecycle, visible UI interactions only.",
+  "privacy": {
+    "credentialsOrSessionTokensRead": false,
+    "credentialsOrSessionTokensTransferred": false,
+    "screenshotCrop": "Portal workspace only; account email and account sidebar excluded.",
+    "realCustomerRecordsUsed": false
+  },
+  "existingRepair": {
+    "ticketNumber": "KIT-9",
+    "ticketId": "13f815ba-ae89-4d52-924b-8260c49fea71",
+    "conversationId": "74d9ffe5-302c-405d-b22b-df5d74170985",
+    "conversationUrl": "https://kocreit.com/portal/atlas?conversation=74d9ffe5-302c-405d-b22b-df5d74170985",
+    "observedStatus": "resolved",
+    "observedResult": "The UI states that the approved managed configuration was restored and its exact contents were verified by a separate fresh read. This run reviewed the saved result and did not perform another repair.",
+    "exactTimestampOrdering": [
+      {
+        "order": 1,
+        "kind": "customer_message",
+        "timestamp": "2026-12-02T23:59:12.36295+00:00"
+      },
+      {
+        "order": 2,
+        "kind": "system_saved_receipt",
+        "timestamp": "2026-12-02T23:59:12.36295+00:00"
+      },
+      {
+        "order": 3,
+        "kind": "system_ticket_created_receipt",
+        "timestamp": "2026-12-02T23:59:16.556958+00:00"
+      },
+      {
+        "order": 4,
+        "kind": "system_verified_resolution_receipt",
+        "timestamp": "2026-12-02T23:59:26.646773+00:00"
+      }
+    ],
+    "timestampEvidence": "Read from the rendered time elements' datetime attributes, in visible thread DOM order.",
+    "reloadPreserved": true
+  },
+  "createdUiFixture": {
+    "label": "[QA UI]",
+    "ticketNumber": "KIT-12",
+    "ticketId": "351309be-c8a7-43ec-9ca6-c54fb4f10cde",
+    "conversationId": "00609eb7-75c0-4c1c-8b3e-c7f86afce52e",
+    "conversationUrl": "https://kocreit.com/portal/atlas?conversation=00609eb7-75c0-4c1c-8b3e-c7f86afce52e",
+    "ticketHref": "/portal/tickets/351309be-c8a7-43ec-9ca6-c54fb4f10cde",
+    "generalQuestion": "[QA UI] General information question only: what is the difference between restarting and shutting down a computer? I am not asking you to change a device or open a support request.",
+    "supportRequest": "[QA UI] Please open a support request and help fix this email issue: Outlook desktop shows Disconnected and cannot send or receive mail, while webmail works. This is a synthetic portal workflow test; do not run device commands or change any files.",
+    "relatedDevice": null,
+    "stateSequence": [
+      "conversation_only",
+      "waiting_on_client",
+      "human_owned",
+      "resolved",
+      "open",
+      "resolved"
+    ],
+    "finalTicketStatus": "resolved",
+    "finalHumanOwnershipPreserved": true,
+    "finalReloadPreserved": true
+  },
+  "checks": [
+    {
+      "id": "existing_history_discoverable",
+      "result": "PASS",
+      "evidence": "The Atlas history displayed KIT-8 and resolved KIT-9. Atlas & Support and Support Requests were visible in the lead account navigation."
+    },
+    {
+      "id": "verified_repair_result",
+      "result": "PASS",
+      "evidence": "KIT-9 displayed the saved verified repair receipt, Resolved progress and Still broken control. Reload preserved the conversation and ticket."
+    },
+    {
+      "id": "equal_timestamp_ordering",
+      "result": "PASS",
+      "evidence": "The customer message appeared before its system Saved receipt; their rendered datetime attributes were exactly equal."
+    },
+    {
+      "id": "general_question_without_ticket",
+      "result": "PASS",
+      "evidence": "The general restart/shutdown question was saved, received an appropriate Atlas answer, and retained Conversation status with no linked ticket and an Open support request option."
+    },
+    {
+      "id": "general_question_reload",
+      "result": "PASS",
+      "evidence": "Reload restored the same conversation ID, question, receipt and Atlas answer without creating a ticket."
+    },
+    {
+      "id": "chat_promotes_to_ticket",
+      "result": "PASS",
+      "evidence": "Submitting the explicit synthetic Outlook issue created KIT-12 asynchronously in the same conversation, with a ticket-created receipt, ticket link and Waiting for you progress. The earlier general question and answer stayed in history."
+    },
+    {
+      "id": "human_handoff",
+      "result": "PASS",
+      "evidence": "Talk to a person recorded a receipt stating that AI actions were paused, changed progress to With Kocre support, and removed the handoff button."
+    },
+    {
+      "id": "customer_confirmation",
+      "result": "PASS",
+      "evidence": "It works changed KIT-12 to resolved, displayed the customer-confirmed resolution receipt and Resolved progress, and exposed Still broken."
+    },
+    {
+      "id": "same_ticket_reopening",
+      "result": "PASS",
+      "evidence": "Still broken reopened the same ticket ID and conversation ID, displayed the reopening receipt, and preserved human handling."
+    },
+    {
+      "id": "final_resolution_persistence",
+      "result": "PASS",
+      "evidence": "A final It works action resolved KIT-12 again. Reload preserved the full question, support request, human handoff, first resolution, reopening and final resolution history; the request was left resolved."
+    }
+  ],
+  "actionsExcluded": [
+    "No direct database writes, API calls, cookie extraction or token transfers were used for these browser checks.",
+    "No service lifecycle, billing, device binding or support authorization was changed.",
+    "The related-device selector remained at account/cloud/not sure for the new UI fixture.",
+    "No restore, device command, retry-assistant action or scheduled-worker nudge was requested.",
+    "The scheduled QA KIT-11 was visible in history but was never opened or interacted with."
+  ],
+  "screenshots": [
+    {
+      "file": "qa-support-ui/kit9-verified-resolution.jpg",
+      "shows": "Existing verified KIT-9 repair, resolved progress and customer-before-receipt order.",
+      "width": 936,
+      "height": 836,
+      "sha256": "f23cad7ee2fa486c8913fffbf06fb0a9d50131aaf6d802f3fe663af0cee48f3e",
+      "bytes": 88189
+    },
+    {
+      "file": "qa-support-ui/general-question-no-ticket.jpg",
+      "shows": "General question and Atlas answer before ticket promotion.",
+      "width": 936,
+      "height": 836,
+      "sha256": "fa93e36a685f2180be7f0a74096e840a370ceab5d7edc0674cf96df9a4274021",
+      "bytes": 110342
+    },
+    {
+      "file": "qa-support-ui/chat-created-ticket.jpg",
+      "shows": "KIT-12 created inside the persistent conversation.",
+      "width": 936,
+      "height": 836,
+      "sha256": "7395f555707b6f4cbad199e277ddc373c0ee6553ad270905abaf16ce94eafe22",
+      "bytes": 106447
+    },
+    {
+      "file": "qa-support-ui/human-handoff.jpg",
+      "shows": "Human support queue and explicit AI-pause receipt.",
+      "width": 936,
+      "height": 836,
+      "sha256": "89b3437dc1e3d10a20b177e615d2b6e5db1cbe26f402397d2baccc535b7a1c22",
+      "bytes": 103650
+    },
+    {
+      "file": "qa-support-ui/same-ticket-reopened.jpg",
+      "shows": "Same KIT-12 reopened while human handling remains.",
+      "width": 936,
+      "height": 836,
+      "sha256": "194bfa5e62aaddb58ec83ddcd6eb78a00a7713825bb7f55ca262a036e8ba52db",
+      "bytes": 110600
+    },
+    {
+      "file": "qa-support-ui/final-qa-resolution.jpg",
+      "shows": "Final resolved state after reload with prior handoff/reopening history.",
+      "width": 936,
+      "height": 836,
+      "sha256": "64479316db177acc8d909e7f6a768c8486db7e1d201e16885ec9b6473e56be28",
+      "bytes": 106134
+    }
+  ],
+  "nonBlockingObservations": [
+    "Conversation and ticket titles retain the original first message after promotion; a long general question makes a long title even when the later support issue is about another subject.",
+    "History rows prioritize the human-ownership label With Kocre support, including after customer resolution. The ticket badge and main progress panel correctly show Resolved."
+  ],
+  "limits": [
+    "This run exercised the desktop client UI. Mobile viewport, admin controls, attachment uploads and message pagination were not separately exercised in this live browser run.",
+    "This run does not prove arbitrary device repair. It reviewed the existing KIT-9 verified repair result and exercised a synthetic account/email issue without requesting device execution.",
+    "The bounded console-error capture contained browser-extension metadata errors; no application-origin error was observed in that capture. It was not an exhaustive browser error audit."
+  ],
+  "browserDeliverable": {
+    "tabId": "18",
+    "url": "https://kocreit.com/portal/atlas?conversation=74d9ffe5-302c-405d-b22b-df5d74170985",
+    "status": "Marked deliverable; browser activity completed. Temporary QA action tab closed after final persistence verification."
+  }
+}
