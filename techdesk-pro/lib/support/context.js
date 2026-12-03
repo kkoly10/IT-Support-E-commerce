@@ -6,7 +6,7 @@ export async function loadWorkerContext(service, job) {
   const conversation = data(await service.from('support_conversations').select('*').eq('id', job.conversation_id).maybeSingle())
   if (!conversation || conversation.organization_id !== job.organization_id) throw new SupportError('The job context no longer exists.', 409, 'job_context_changed')
   const [orgResult, ticketResult, sourceResult, bindingsResult, devicesResult, ordersResult] = await Promise.all([
-    service.from('organizations').select('id,name,client_status,support_ready,plan,agreement_status,payment_status,onboarding_status').eq('id', job.organization_id).maybeSingle(),
+    service.from('organizations').select('id,name,client_status,support_ready,plan,agreement_status,payment_status,onboarding_status,is_internal_test').eq('id', job.organization_id).maybeSingle(),
     conversation.ticket_id ? service.from('tickets').select('id,organization_id,ticket_number,title,description,status,category,priority,created_by,created_at,resolved_at,assigned_to').eq('id', conversation.ticket_id).maybeSingle() : Promise.resolve({ data: null }),
     job.source_message_id ? service.from('ticket_messages').select('id,conversation_id,sender_type,sender_id,body,created_at,is_internal_note,source_kind').eq('id', job.source_message_id).maybeSingle() : Promise.resolve({ data: null }),
     service.from('support_device_bindings').select('*').eq('organization_id', job.organization_id).is('revoked_at', null),
@@ -37,7 +37,10 @@ export function bindingEligibility(binding, context, now = Date.now()) {
   if (binding.revoked_at || !Number.isFinite(Date.parse(binding.expires_at)) || Date.parse(binding.expires_at) <= now) return { allowed: false, code: 'scope_expired' }
   if (['paused', 'former'].includes(context.organization.client_status)) return { allowed: false, code: 'service_paused' }
   if (!binding.approved_by || typeof binding.scope_evidence !== 'string' || binding.scope_evidence.trim().length < 12) return { allowed: false, code: 'scope_unverified' }
-  if (binding.scope_kind === 'operator') return { allowed: true, basis: 'explicit_operator_scope' }
+  if (binding.scope_kind === 'operator') {
+    if (binding.provider_kind === 'integration' && context.organization.is_internal_test !== true) return { allowed: false, code: 'scope_unverified' }
+    return { allowed: true, basis: 'explicit_operator_scope' }
+  }
   if (binding.scope_kind !== 'service_order') return { allowed: false, code: 'scope_unverified' }
   const order = context.orders.find((entry) => entry.id === binding.service_order_id)
   if (!order || order.status !== 'active' || context.organization.client_status !== 'active' || context.organization.support_ready !== true) return { allowed: false, code: 'activation_review' }

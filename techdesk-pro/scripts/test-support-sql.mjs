@@ -82,6 +82,7 @@ try {
       '20261203043755_customer_computer_enrollment.sql',
       '20261203053854_acceptance_driven_customer_activation.sql',
       '20261203062353_activation_business_conflict_errors.sql',
+      '20261203071025_automatic_computer_enrollment.sql',
     ]) await owner.query(await readFile(join(root, 'supabase/migrations', file), 'utf8'))
     assert.equal((await owner.query("select count(*)::int n from pg_tables where schemaname='public' and tablename in ('support_conversations','support_requests','technician_jobs','technician_operations','support_device_bindings')")).rows[0].n,5)
   })

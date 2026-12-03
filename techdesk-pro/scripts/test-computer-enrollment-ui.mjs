@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -25,8 +25,17 @@ const T = '77777777-7777-4777-8777-777777777777', C = '88888888-8888-4888-8888-8
 let viewerId = U, role = 'client', canRegister = true, connectionError = null, ticket = null
 let orders = [{ id: ORDER, serviceKey: 'managed', status: 'accepted' }], computers = []
 let dropClientRegister = true, dropAdminRegister = true, dropTicket = true
+let automaticMode = false, inventoryGetCount = 0, downloadEvents = 0
 const deliveries = [], ticketDeliveries = [], directWrites = [], pageErrors = [], blockedOrigins = new Set(), checks = [], layoutEvidence = []
+const invitationExposureChecks = [], setupDownloads = [], automaticStates = new Map()
 const receipts = new Map(), ticketReceipts = new Map()
+// A recognizable synthetic value makes leaks observable without ever using a
+// real invitation, endpoint bearer, integration token, or customer record.
+const syntheticInvitation = Buffer.alloc(32, 91).toString('base64url')
+const syntheticIntegrationToken = 'pci_v1_' + Buffer.alloc(32, 92).toString('base64url')
+const syntheticEnrollmentKey = Buffer.alloc(32, 93).toString('base64url')
+const protectedValues = [syntheticInvitation, syntheticIntegrationToken, syntheticEnrollmentKey]
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
 const stamp = () => new Date().toISOString()
 const user = () => ({ id: viewerId, aud: 'authenticated', role: 'authenticated', email: 'computer-qa@example.invalid', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: { provider: 'email' }, user_metadata: { full_name: 'Synthetic Computer QA' }, created_at: '2026-01-01T00:00:00Z' })
 const organization = { id: O, name: 'Synthetic Computer QA', client_status: 'onboarding', plan: 'managed', support_ready: false }
@@ -41,11 +50,62 @@ const qaComputer = () => ({
   connection: { state: 'online', checkedAt: stamp(), lastSeenAt: stamp() },
   support: { state: 'available', runbooks: ['health_diagnostics', 'managed_file_restore'], expiresAt: new Date(Date.now() + 86400000).toISOString(), internalTest: true },
 })
+function automaticComputer(name, { dropPrepare = false } = {}) {
+  const computer = requested(randomUUID(), randomUUID(), name)
+  automaticStates.set(computer.id, {
+    phase: 'not_prepared', requestedBy: null, requestId: null, prepareBody: null,
+    invitationExpiresAt: Date.now() + 86400000, dropPrepare, issueWrites: 0,
+    diagnosticBody: null, diagnosticActor: null, diagnosticConfirmed: false,
+    dropDiagnostic: false, grantExpiresAt: null, grantWrites: 0, bindingWrites: 0,
+    grantState: 'none', providerRevokeAttempts: 0,
+  })
+  return computer
+}
+function consumeAutomatic(computer) {
+  const state = automaticStates.get(computer.id)
+  assert.equal(state.phase, 'invited', 'Only the saved invitation can be consumed in this fixture.')
+  state.phase = 'verified'
+  Object.assign(computer, { status: 'verified', verifiedAt: stamp(), verificationSource: 'hub_enrollment',
+    connection: { state: 'online', checkedAt: stamp(), lastSeenAt: stamp() } })
+}
+function automaticView(computer, staff = false) {
+  const state = automaticStates.get(computer.id)
+  if (!state) return computer
+  const revoked = ['disconnecting', 'revoked'].includes(state.phase)
+  const pendingDiagnostic = state.diagnosticBody && !state.diagnosticConfirmed && !revoked
+  return {
+    ...computer,
+    setup: {
+      mode: 'automatic', phase: state.phase,
+      expiresAt: state.requestId ? new Date(state.invitationExpiresAt).toISOString() : null,
+      canPrepare: !revoked && computer.status === 'requested' && (!state.requestId || state.requestedBy === viewerId),
+      canDownload: !revoked && computer.status === 'requested' && state.phase === 'invited',
+      canReconcile: Boolean(state.requestId) && state.phase !== 'revoked',
+      requestId: state.requestedBy === viewerId ? state.requestId : null,
+      canAuthorizeDiagnostics: staff && !revoked && computer.status === 'verified' && (!pendingDiagnostic || state.diagnosticActor === viewerId),
+      ...(staff && pendingDiagnostic && state.diagnosticActor === viewerId ? {
+        diagnosticRequestId: state.diagnosticBody.requestId, diagnosticEvidence: state.diagnosticBody.scopeEvidence,
+      } : {}),
+      grant: { state: state.grantState, expiresAt: state.grantExpiresAt ? new Date(state.grantExpiresAt).toISOString() : null },
+      runtime: { available: false, qualification: 'internal_validation', message: 'Synthetic qualification: the compatible runtime remains under review.' },
+    },
+  }
+}
+function installationFor(computer) {
+  const state = automaticStates.get(computer.id)
+  return state.phase === 'invited' ? {
+    protocolVersion: 2, url: 'https://synthetic-endpoint.invalid', invitation: syntheticInvitation,
+    expiresAt: state.invitationExpiresAt, platform: computer.platform, organizationId: O, enrollmentId: computer.id,
+  } : null
+}
 function snapshot(staff = false) {
   return {
     viewerId, organization: { id: O, name: organization.name }, canRegister,
     registrationReason: canRegister ? null : 'Accept your written service offer before requesting computer setup.',
-    orders, computers, setup: { mode: 'assisted', message: 'Kocre will coordinate setup and verify this computer’s connection.' },
+    orders, computers: computers.map(computer => automaticView(computer, staff)),
+    setup: automaticMode
+      ? { mode: 'automatic', message: 'Add your computer, then prepare its one-time setup file.', runtime: { available: false } }
+      : { mode: 'assisted', message: 'Kocre will coordinate setup and verify this computer’s connection.' },
     ...(staff ? { organizations: [{ id: O, name: organization.name }], connectedDevices: connectionError ? [] : [provider], legacyDevices: [], ...(connectionError ? { connectionError } : {}) } : {}),
   }
 }
@@ -83,6 +143,51 @@ async function waitForServer() {
   throw new Error('Local Next server did not start on the isolated UI test port.')
 }
 function pass(name) { checks.push({ name, passed: true }); console.log('PASS: ' + name) }
+function watchPage(target) {
+  target.on('pageerror', error => pageErrors.push(error.message))
+  target.on('download', () => { downloadEvents++ })
+}
+async function assertNoInvitationExposure(label) {
+  const observed = await page.evaluate(values => {
+    const contains = value => values.some(secret => String(value).includes(secret))
+    const storage = [sessionStorage, localStorage].map(store => Array.from({ length: store.length }, (_, index) => {
+      const key = store.key(index)
+      return [key, store.getItem(key)]
+    }))
+    return {
+      dom: contains(document.documentElement.outerHTML),
+      controls: Array.from(document.querySelectorAll('input,textarea,select')).some(element => contains(element.value)),
+      storage: contains(JSON.stringify(storage)), url: contains(location.href), cookies: contains(document.cookie),
+      observedTransientDom: window.__computerQaSecretExposure?.dom === true,
+      observedStorageWrite: window.__computerQaSecretExposure?.storage === true,
+    }
+  }, protectedValues)
+  assert.ok(Object.values(observed).every(value => value === false), label + ' exposed a synthetic setup or backend secret: ' + JSON.stringify(observed))
+  invitationExposureChecks.push({ label, ...observed })
+}
+async function expectSetupDownload(trigger, computer) {
+  const [download] = await Promise.all([page.waitForEvent('download'), trigger()])
+  assert.equal(download.suggestedFilename(), `kocre-support-${computer.id}.pcdevice`)
+  const stream = await download.createReadStream()
+  assert.ok(stream, 'The explicit setup download did not have readable content.')
+  const chunks = []
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  const raw = Buffer.concat(chunks)
+  assert.ok(raw.length < 2048, 'A connection file contains only the bounded enrollment handoff.')
+  const value = JSON.parse(raw.toString('utf8'))
+  assert.deepEqual(value, installationFor(computer), 'Downloaded setup must retain the exact original tenant, enrollment, platform, expiry and invitation.')
+  assert.deepEqual(Object.keys(value).sort(), ['enrollmentId', 'expiresAt', 'invitation', 'organizationId', 'platform', 'protocolVersion', 'url'])
+  assert.ok(!raw.includes(Buffer.from(syntheticIntegrationToken)) && !raw.includes(Buffer.from(syntheticEnrollmentKey)), 'Backend credentials must never enter a setup download.')
+  const metadata = { enrollmentId: computer.id, filename: download.suggestedFilename(), bytes: raw.length, sha256: createHash('sha256').update(raw).digest('hex') }
+  setupDownloads.push(metadata)
+  await download.delete()
+  return metadata
+}
+async function assertPendingRequestCleared(staff, currentViewer = viewerId) {
+  const key = `kocre:computer-request:v1:${staff ? 'admin' : 'client'}:${currentViewer}:${O}`
+  assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), null, 'A confirmed outcome must clear only its saved browser request.')
+  assert.equal(await page.getByRole('button', { name: 'Retry same request', exact: true }).count(), 0)
+}
 async function assertUnobscured(locator, label) {
   await locator.scrollIntoViewIfNeeded()
   let observed
@@ -118,7 +223,7 @@ await mkdir(output, { recursive: true })
 await new Promise((resolve, reject) => { dbServer.once('error', reject); dbServer.listen(4134, '127.0.0.1', resolve) })
 const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '-H', '127.0.0.1', '-p', '4186'], {
   cwd: appRoot, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32',
-  env: { ...process.env, NEXT_PUBLIC_SUPABASE_URL: database, NEXT_PUBLIC_SUPABASE_ANON_KEY: 'synthetic-anon', SUPABASE_SERVICE_ROLE_KEY: 'synthetic-service', OPENAI_API_KEY: 'synthetic-unused', KOCRE_PC_ORIGIN: 'https://synthetic-endpoint.invalid', KOCRE_PC_SERVICE_TOKEN: 'synthetic-unused', NEXT_TELEMETRY_DISABLED: '1' },
+  env: { ...process.env, NEXT_PUBLIC_SUPABASE_URL: database, NEXT_PUBLIC_SUPABASE_ANON_KEY: 'synthetic-anon', SUPABASE_SERVICE_ROLE_KEY: 'synthetic-service', OPENAI_API_KEY: 'synthetic-unused', KOCRE_PC_ORIGIN: 'https://synthetic-endpoint.invalid', KOCRE_PC_SERVICE_TOKEN: 'synthetic-unused', KOCRE_PC_ENROLLMENT_TOKEN: syntheticIntegrationToken, KOCRE_PC_INTEGRATION_ID: 'synthetic-ui-qualification', KOCRE_PC_ENROLLMENT_SECRET: syntheticEnrollmentKey, KOCRE_PC_CUSTOMER_SETUP_ENABLED: 'false', NEXT_TELEMETRY_DISABLED: '1' },
 })
 let serverLog = '', browser, browserServer, page, serverClosed = false
 server.once('close', () => { serverClosed = true })
@@ -165,23 +270,46 @@ try {
   await waitForServer()
   browserServer = await chromium.launchServer({ executablePath, headless: true, args: ['--no-sandbox'] })
   browser = await chromium.connect(browserServer.wsEndpoint())
-  const context = await browser.newContext({ viewport: { width: 1360, height: 950 } })
+  const context = await browser.newContext({ viewport: { width: 1360, height: 950 }, acceptDownloads: true })
   context.setDefaultTimeout(15000)
+  await context.addInitScript(values => {
+    const exposure = { dom: false, storage: false }
+    const contains = value => values.some(secret => String(value).includes(secret))
+    Object.defineProperty(window, '__computerQaSecretExposure', { get: () => ({ ...exposure }) })
+    const originalSetItem = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (contains(key) || contains(value)) exposure.storage = true
+      return originalSetItem.call(this, key, value)
+    }
+    new MutationObserver(records => {
+      for (const record of records) {
+        if (contains(record.target.nodeType === Node.ELEMENT_NODE ? record.target.outerHTML : record.target.textContent)) exposure.dom = true
+        for (const node of record.addedNodes) if (contains(node.nodeType === Node.ELEMENT_NODE ? node.outerHTML : node.textContent)) exposure.dom = true
+      }
+    }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
+  }, protectedValues)
   const expiresAt = Math.floor(Date.now() / 1000) + 3600
   const jwt = [Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url'), Buffer.from(JSON.stringify({ sub: U, role: 'authenticated', aud: 'authenticated', exp: expiresAt })).toString('base64url'), 'synthetic-signature'].join('.')
   const session = { access_token: jwt, refresh_token: 'synthetic-refresh', token_type: 'bearer', expires_in: 3600, expires_at: expiresAt, user: user() }
   await context.addCookies([{ name: 'sb-127-auth-token', value: 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url'), domain: '127.0.0.1', path: '/', sameSite: 'Lax' }])
   await context.route('**/*', async route => {
     const url = new URL(route.request().url())
+    assert.ok(protectedValues.every(secret => !url.href.includes(secret)), 'A browser request put a setup or backend secret in its URL.')
     if (![base, database].includes(url.origin)) { blockedOrigins.add(url.origin); return route.abort() }
     if (!url.pathname.startsWith('/api/')) return route.continue()
     const reply = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
     if (url.pathname === '/api/ai/ghost-context') return reply({ context: null })
     if (['/api/computers', '/api/computers/admin'].includes(url.pathname)) {
       const staff = url.pathname.endsWith('/admin')
-      if (route.request().method() === 'GET') return reply(snapshot(staff))
+      if (route.request().method() === 'GET') {
+        const value = snapshot(staff)
+        assert.ok(protectedValues.every(secret => !JSON.stringify(value).includes(secret)), 'Routine inventory returned a setup or backend secret.')
+        inventoryGetCount++
+        return reply(value)
+      }
       const body = route.request().postDataJSON()
-      deliveries.push({ staff, body })
+      assert.ok(protectedValues.every(secret => !JSON.stringify(body).includes(secret)), 'A saved action or retry body included a setup or backend secret.')
+      deliveries.push({ staff, viewerId, body })
       if (body.action === 'register') {
         assert.ok(body.requestId, 'Every registration carries a stable request identifier.')
         const key = `${viewerId}:${staff}:${body.requestId}`
@@ -192,9 +320,11 @@ try {
         }
         if (staff) assert.equal(body.organizationId, O)
         else assert.equal(body.serviceOrderId, ORDER)
-        const computer = requested(randomUUID(), randomUUID(), body.name, body.platform, staff ? body.basis : 'service_order')
+        const computer = automaticMode ? automaticComputer(body.name)
+          : requested(randomUUID(), randomUUID(), body.name, body.platform, staff ? body.basis : 'service_order')
+        if (automaticMode) assert.equal(body.platform, computer.platform)
         computers.push(computer)
-        const result = { success: true, computer }
+        const result = { success: true, computer: automaticView(computer, staff) }
         receipts.set(key, { body: structuredClone(body), result: structuredClone(result) })
         if (!staff && dropClientRegister) { dropClientRegister = false; return route.abort('failed') }
         if (staff && dropAdminRegister) { dropAdminRegister = false; return route.abort('failed') }
@@ -203,6 +333,61 @@ try {
       assert.equal(Object.hasOwn(body, 'organizationId'), false, 'Verify/disconnect use the exact enrollment identifier, without unsupported fields.')
       const computer = computers.find(entry => entry.id === body.enrollmentId)
       assert.ok(computer, 'Mutation targets an existing exact enrollment.')
+      const automatic = automaticStates.get(computer.id)
+      if (automatic) {
+        if (body.action === 'prepare_setup') {
+          assert.deepEqual(Object.keys(body).sort(), ['action', 'enrollmentId', 'requestId'])
+          assert.match(body.requestId, uuid)
+          if (automatic.prepareBody) {
+            assert.equal(viewerId, automatic.requestedBy, 'Another viewer must download the existing setup without becoming its issuer.')
+            assert.deepEqual(body, automatic.prepareBody, 'Retry changed the saved automatic setup request.')
+          } else {
+            automatic.prepareBody = structuredClone(body); automatic.requestId = body.requestId; automatic.requestedBy = viewerId
+            automatic.phase = 'invited'; automatic.issueWrites++
+          }
+          if (automatic.dropPrepare) { automatic.dropPrepare = false; return route.abort('failed') }
+          return reply({ success: true, computer: automaticView(computer, staff), installation: installationFor(computer) })
+        }
+        if (body.action === 'download_setup') {
+          assert.deepEqual(body, { action: 'download_setup', enrollmentId: computer.id })
+          assert.equal(automatic.issueWrites, 1, 'Download cannot issue another enrollment.')
+          return reply({ success: true, computer: automaticView(computer, staff), installation: installationFor(computer) })
+        }
+        if (body.action === 'authorize_diagnostics') {
+          assert.ok(staff); assert.equal(computer.status, 'verified')
+          assert.deepEqual(Object.keys(body).sort(), ['action', 'enrollmentId', 'requestId', 'scopeEvidence'])
+          assert.match(body.requestId, uuid); assert.ok(body.scopeEvidence.trim().length >= 20)
+          if (automatic.diagnosticBody) {
+            assert.equal(viewerId, automatic.diagnosticActor)
+            assert.deepEqual(body, automatic.diagnosticBody, 'Diagnostic recovery changed the approved UUID or evidence.')
+          } else {
+            automatic.diagnosticBody = structuredClone(body); automatic.diagnosticActor = viewerId
+            automatic.grantExpiresAt = Date.now() + 86400000; automatic.grantState = 'pending'; automatic.grantWrites++
+          }
+          if (automatic.dropDiagnostic) { automatic.dropDiagnostic = false; return route.abort('failed') }
+          if (!automatic.diagnosticConfirmed) {
+            automatic.diagnosticConfirmed = true; automatic.bindingWrites++
+            automatic.grantState = 'active'
+            computer.support = { state: 'available', runbooks: ['health_diagnostics'], expiresAt: new Date(automatic.grantExpiresAt).toISOString(), internalTest: true }
+          }
+          return reply({ success: true, computer: automaticView(computer, staff) })
+        }
+        if (body.action === 'disconnect') {
+          assert.deepEqual(body, { action: 'disconnect', enrollmentId: computer.id })
+          computer.status = 'revoked'; computer.canDisconnect = false
+          computer.support = { ...computer.support, state: 'unavailable', runbooks: [] }
+          automatic.phase = 'disconnecting'; automatic.grantState = 'disconnecting'; automatic.providerRevokeAttempts++
+          return reply({ success: true, computer: automaticView(computer, staff), providerPending: true })
+        }
+        if (body.action === 'reconcile_setup') {
+          assert.deepEqual(body, { action: 'reconcile_setup', enrollmentId: computer.id })
+          if (automatic.phase === 'disconnecting') {
+            automatic.phase = 'revoked'; automatic.grantState = 'revoked'; automatic.providerRevokeAttempts++
+          }
+          return reply({ success: true, computer: automaticView(computer, staff) })
+        }
+        throw new Error('Unexpected automatic enrollment fixture action.')
+      }
       if (body.action === 'verify') {
         assert.ok(staff); assert.equal(body.pcDeviceId, P); assert.equal(computer.platform, 'win32')
         computer.status = 'verified'; computer.verifiedAt = stamp()
@@ -234,7 +419,7 @@ try {
     return reply({ error: 'No synthetic handler for this API.' }, 501)
   })
   page = await context.newPage()
-  page.on('pageerror', error => pageErrors.push(error.message))
+  watchPage(page)
   await page.goto(base + '/portal/computers')
   await page.getByRole('textbox', { name: 'Computer name', exact: true }).fill('QA Setup laptop')
   await page.getByRole('button', { name: 'Request computer setup', exact: true }).click()
@@ -389,6 +574,169 @@ try {
   await page.screenshot({ path: path.join(output, 'staff-computers-phone.png'), fullPage: true })
   pass('staff enrollment fits a 390px phone viewport with unobscured heading and form')
 
+  // Automatic setup uses a separate stateful fixture. Mutation responses can
+  // disappear after their durable intent succeeds; GET never supplies a token.
+  automaticMode = true; role = 'client'; viewerId = U; computers = []
+  organization.client_status = 'active'; organization.support_ready = false; organization.is_internal_test = true
+  await page.setViewportSize({ width: 1360, height: 950 })
+  await page.goto(base + '/portal/computers')
+  await page.getByRole('textbox', { name: 'Computer name', exact: true }).fill('Automatic Windows laptop')
+  await page.getByRole('button', { name: 'Request computer setup', exact: true }).click()
+  await page.getByText('Setup requested. Prepare this computer’s connection file below to continue installation.', { exact: true }).waitFor()
+  assert.equal(computers.length, 1)
+  const automaticCustomer = computers[0], automaticCustomerState = automaticStates.get(automaticCustomer.id)
+  automaticCustomerState.dropPrepare = true
+  await page.getByRole('button', { name: 'Prepare connection file', exact: true }).click()
+  await page.getByRole('button', { name: 'Retry same request', exact: true }).waitFor()
+  const originalSetup = structuredClone(deliveries.at(-1).body)
+  assert.equal(originalSetup.action, 'prepare_setup'); assert.equal(originalSetup.enrollmentId, automaticCustomer.id)
+  assert.equal(automaticCustomerState.issueWrites, 1)
+  await assertNoInvitationExposure('customer after lost prepare response')
+  await page.reload()
+  await page.getByRole('button', { name: 'Retry same request', exact: true }).waitFor()
+  assert.ok(await page.getByRole('button', { name: 'Download connection file again', exact: true }).isDisabled())
+  const firstSetupDownload = await expectSetupDownload(() => page.getByRole('button', { name: 'Retry same request', exact: true }).click(), automaticCustomer)
+  await page.getByText('Your connection file is ready. Use it when Kocre Support asks for a connection file, then check the installation below.', { exact: true }).waitFor()
+  const setupDeliveries = deliveries.filter(entry => entry.body.action === 'prepare_setup' && entry.body.enrollmentId === automaticCustomer.id)
+  assert.equal(setupDeliveries.length, 2); assert.deepEqual(setupDeliveries[1].body, originalSetup)
+  assert.equal(automaticCustomerState.issueWrites, 1)
+  await assertPendingRequestCleared(false)
+  await assertNoInvitationExposure('customer after exact prepare recovery and download')
+  pass('automatic customer setup survives a lost response and reload, retries its original UUID, and downloads one exact enrollment')
+
+  // Another signed-in member of the same organization recovers the already
+  // issued file, without submitting a new issuer/request identity.
+  viewerId = V
+  await page.reload()
+  const sameOrganizationDownload = page.getByRole('button', { name: 'Download connection file again', exact: true })
+  await sameOrganizationDownload.waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Prepare connection file', exact: true }).count(), 0)
+  const recoveredSetupDownload = await expectSetupDownload(() => sameOrganizationDownload.click(), automaticCustomer)
+  await page.getByText('Your connection file is ready. Use it when Kocre Support asks for a connection file, then check the installation below.', { exact: true }).waitFor()
+  assert.deepEqual(deliveries.at(-1).body, { action: 'download_setup', enrollmentId: automaticCustomer.id })
+  assert.equal(deliveries.at(-1).viewerId, V)
+  assert.equal(automaticCustomerState.requestedBy, U); assert.equal(automaticCustomerState.issueWrites, 1)
+  assert.equal(recoveredSetupDownload.sha256, firstSetupDownload.sha256)
+  await assertPendingRequestCleared(false)
+  await assertNoInvitationExposure('same-organization download by a different signed-in viewer')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await assertUnobscured(sameOrganizationDownload, 'customer phone automatic setup download')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Automatic customer setup overflows a phone viewport.')
+  await page.screenshot({ path: path.join(output, 'automatic-setup-customer-phone.png'), fullPage: true })
+  pass('another same-organization viewer downloads the original setup without reissuing it, and the automatic flow fits a phone')
+
+  // The native device may consume an invitation while the browser still has
+  // the original uncertain prepare request. A known null file is not failure.
+  viewerId = U
+  const consumedComputer = automaticComputer('Consumed Windows installation', { dropPrepare: true })
+  computers = [consumedComputer]
+  const consumedState = automaticStates.get(consumedComputer.id)
+  await page.setViewportSize({ width: 1360, height: 950 })
+  await page.reload()
+  await page.getByRole('button', { name: 'Prepare connection file', exact: true }).click()
+  await page.getByRole('button', { name: 'Retry same request', exact: true }).waitFor()
+  const consumedPrepare = structuredClone(deliveries.at(-1).body), downloadsBeforeConsumedReplay = downloadEvents
+  consumeAutomatic(consumedComputer)
+  await assertNoInvitationExposure('consumed setup before browser recovery')
+  await page.reload()
+  await page.getByRole('button', { name: 'Retry same request', exact: true }).click()
+  await page.getByText('This setup request has progressed. Its current installation status is shown below.', { exact: true }).waitFor()
+  assert.deepEqual(deliveries.at(-1).body, consumedPrepare)
+  assert.equal(consumedState.issueWrites, 1); assert.equal(downloadEvents, downloadsBeforeConsumedReplay)
+  assert.equal(await page.getByRole('button', { name: 'Prepare connection file', exact: true }).count(), 0)
+  assert.equal(await page.getByRole('button', { name: 'Download connection file again', exact: true }).count(), 0)
+  await assertPendingRequestCleared(false)
+  await assertNoInvitationExposure('consumed setup accepted as a confirmed null-file result')
+  pass('consumed setup replay accepts installation:null, clears the uncertain request, and does not download or issue again')
+
+  role = 'admin'; viewerId = S; consumedState.dropDiagnostic = true
+  await page.goto(base + '/admin/computers?organizationId=' + O)
+  const diagnosticEvidence = 'Synthetic internal test: authorize only health and system inventory for this exact enrolled Windows computer.'
+  const diagnosticInput = page.getByLabel('Diagnostic scope and authorization evidence', { exact: true })
+  await diagnosticInput.fill(diagnosticEvidence)
+  await page.getByRole('button', { name: 'Authorize health diagnostics', exact: true }).click()
+  await page.getByRole('button', { name: 'Retry same request', exact: true }).waitFor()
+  const originalDiagnostic = structuredClone(deliveries.at(-1).body)
+  assert.equal(originalDiagnostic.action, 'authorize_diagnostics'); assert.equal(originalDiagnostic.scopeEvidence, diagnosticEvidence)
+  assert.equal(consumedState.grantWrites, 1); assert.equal(consumedState.bindingWrites, 0)
+  await assertNoInvitationExposure('staff after uncertain diagnostic authorization')
+  await page.reload()
+  await page.getByRole('button', { name: 'Retry same request', exact: true }).waitFor()
+  assert.equal(await diagnosticInput.inputValue(), diagnosticEvidence)
+  assert.ok(await diagnosticInput.isDisabled())
+  assert.ok(await page.getByLabel('Customer organization', { exact: true }).isDisabled())
+  assert.ok(await page.getByRole('button', { name: 'Confirm diagnostic authorization', exact: true }).isDisabled())
+  await page.setViewportSize({ width: 390, height: 844 })
+  await assertUnobscured(diagnosticInput, 'staff phone saved diagnostic evidence')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Pending diagnostic approval overflows a phone viewport.')
+  await page.screenshot({ path: path.join(output, 'automatic-diagnostic-pending-phone.png'), fullPage: true })
+  await assertNoInvitationExposure('staff pending approval restored after reload on mobile')
+  pass('ambiguous diagnostic approval survives reload with locked original evidence, organization and retry identity on mobile')
+
+  // A fresh tab has no browser retry payload. The server's saved approval must
+  // still supply the same UUID and locked evidence instead of a new approval.
+  const uncertainStaffTab = page
+  page = await context.newPage(); watchPage(page)
+  await page.goto(base + '/admin/computers?organizationId=' + O)
+  await page.getByRole('button', { name: 'Confirm diagnostic authorization', exact: true }).waitFor()
+  await assertPendingRequestCleared(true)
+  const recoveredDiagnosticInput = page.getByLabel('Diagnostic scope and authorization evidence', { exact: true })
+  assert.equal(await recoveredDiagnosticInput.inputValue(), diagnosticEvidence)
+  assert.ok(await recoveredDiagnosticInput.isDisabled())
+  await page.getByRole('button', { name: 'Confirm diagnostic authorization', exact: true }).click()
+  await page.getByText('Diagnostic authorization is active. Only the approved health checks are available through this scope.', { exact: true }).waitFor()
+  assert.deepEqual(deliveries.at(-1).body, originalDiagnostic)
+  assert.equal(consumedState.grantWrites, 1); assert.equal(consumedState.bindingWrites, 1)
+  assert.deepEqual(consumedComputer.support.runbooks, ['health_diagnostics'])
+  await assertPendingRequestCleared(true)
+  await assertNoInvitationExposure('fresh staff tab recovers the existing diagnostic approval')
+  const recoveredStaffTab = page
+  page = uncertainStaffTab
+  await recoveredStaffTab.close()
+  await page.reload()
+  await page.getByRole('button', { name: 'Retry same request', exact: true }).click()
+  await page.getByText('Diagnostic authorization is active. Only the approved health checks are available through this scope.', { exact: true }).waitFor()
+  const diagnosticDeliveries = deliveries.filter(entry => entry.body.action === 'authorize_diagnostics' && entry.body.enrollmentId === consumedComputer.id)
+  assert.equal(diagnosticDeliveries.length, 3)
+  assert.ok(diagnosticDeliveries.every(entry => JSON.stringify(entry.body) === JSON.stringify(originalDiagnostic)))
+  assert.equal(consumedState.grantWrites, 1); assert.equal(consumedState.bindingWrites, 1)
+  await assertPendingRequestCleared(true)
+  await assertNoInvitationExposure('original staff tab clears its already-confirmed approval replay')
+  pass('fresh-tab approval recovery and the original browser retry reuse one UUID and evidence, producing one health-only grant and binding')
+
+  role = 'client'; viewerId = U
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(base + '/portal/computers')
+  await page.getByRole('button', { name: 'Disconnect computer', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirm disconnect', exact: true }).click()
+  await page.getByText('Access blocked', { exact: true }).waitFor()
+  await page.getByText('Kocre work is blocked. We are confirming the disconnection.', { exact: true }).waitFor()
+  assert.equal(consumedComputer.status, 'revoked'); assert.equal(consumedComputer.support.state, 'unavailable')
+  assert.equal(consumedState.phase, 'disconnecting'); assert.equal(consumedState.providerRevokeAttempts, 1)
+  assert.equal(await page.getByRole('link', { name: 'Request support →', exact: true }).count(), 0)
+  assert.equal(await page.getByRole('button', { name: 'Download connection file again', exact: true }).count(), 0)
+  await assertPendingRequestCleared(false)
+  await assertNoInvitationExposure('local disconnect with provider cleanup still pending')
+  await page.reload()
+  const confirmProviderDisconnect = page.getByRole('button', { name: 'Confirm disconnection', exact: true })
+  await confirmProviderDisconnect.waitFor()
+  await assertUnobscured(confirmProviderDisconnect, 'customer phone pending provider disconnection')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Pending disconnect overflows a phone viewport.')
+  await page.screenshot({ path: path.join(output, 'automatic-disconnect-pending-phone.png'), fullPage: true })
+  await confirmProviderDisconnect.click()
+  await page.getByText('Disconnection confirmed.', { exact: true }).waitFor()
+  await page.getByText('Disconnected', { exact: true }).waitFor()
+  assert.equal(consumedState.phase, 'revoked'); assert.equal(consumedState.grantState, 'revoked')
+  assert.equal(consumedState.providerRevokeAttempts, 2)
+  assert.equal(await page.getByRole('button', { name: 'Confirm disconnection', exact: true }).count(), 0)
+  await assertPendingRequestCleared(false)
+  await assertNoInvitationExposure('provider disconnection confirmed')
+  pass('disconnect immediately blocks local work, persists honest provider-pending state across reload, and reconciles to revoked')
+
+  assert.ok(inventoryGetCount > 0 && invitationExposureChecks.length >= 10 && setupDownloads.length === 2)
+  pass('automatic enrollment keeps invitations and backend credentials out of routine GETs, URLs, DOM and browser storage')
+
+  automaticMode = false
   role = 'client'; viewerId = U; computers = [qaComputer()]
   await page.setViewportSize({ width: 1360, height: 950 })
   await page.goto(base + '/portal/tickets/new')
@@ -414,7 +762,10 @@ try {
   assert.deepEqual(directWrites, [], 'UI bypassed the application APIs and wrote directly to database fixtures.')
   assert.deepEqual(pageErrors, [], 'Browser runtime errors occurred.')
   pass('no direct database writes or browser runtime errors')
-  const report = { synthetic: true, productionRequests: false, completedAt: stamp(), checks, layoutEvidence, registrationWrites: receipts.size, ticketWrites: ticketReceipts.size, directDatabaseWrites: directWrites.length, pageErrors, blockedExternalOrigins: [...blockedOrigins], screenshots: output }
+  const report = { synthetic: true, productionRequests: false, completedAt: stamp(), checks, layoutEvidence,
+    automaticEnrollment: { inventoryGetCount, setupDownloads, invitationExposureChecks,
+      enrollments: [...automaticStates.entries()].map(([enrollmentId, state]) => ({ enrollmentId, phase: state.phase, issueWrites: state.issueWrites, grantWrites: state.grantWrites, bindingWrites: state.bindingWrites, providerRevokeAttempts: state.providerRevokeAttempts })) },
+    registrationWrites: receipts.size, ticketWrites: ticketReceipts.size, directDatabaseWrites: directWrites.length, pageErrors, blockedExternalOrigins: [...blockedOrigins], screenshots: output }
   await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n')
   console.log(JSON.stringify(report))
 } catch (error) {

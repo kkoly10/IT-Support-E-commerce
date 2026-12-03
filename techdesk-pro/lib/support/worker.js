@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { createPersonalCommandsClient } from '../technician/personal-commands.js'
+import { createPersonalCommandsEnrollmentClient } from '../technician/personal-commands-enrollment.js'
 import { executeRunbook } from '../technician/execution.js'
 import { eligibleBindings } from './context.js'
 import { decideSupportTurn, explicitCustomerConfirmation, explicitFailureReport, validateDecision } from './decision.js'
@@ -8,6 +9,12 @@ import { isSupportBusinessConflict } from './contracts.js'
 
 const handoffText = 'This request is now in the Kocre human support queue. Automatic work will not start another action. Any action already in progress still needs its result checked.'
 const isLostLease = (error) => error?.code === '40001' || isSupportBusinessConflict(error) || /support_(?:lease|fence|control)|stale_lease/i.test(error?.message || '')
+
+export function createSupportComputerClient(binding) {
+  return binding?.provider_kind === 'integration'
+    ? createPersonalCommandsEnrollmentClient().forBinding(binding)
+    : createPersonalCommandsClient()
+}
 
 function chooseBinding(context, decision, now) {
   const allowed = eligibleBindings(context, now).filter((binding) => binding.approved_runbooks.includes(decision.runbookId))
@@ -26,7 +33,7 @@ function scopeBlocker(context) {
 
 export async function processClaimedJob(initialJob, {
   store, decide = decideSupportTurn, execute = executeRunbook,
-  getPc = createPersonalCommandsClient, now = Date.now, logger = console,
+  getPc = createSupportComputerClient, now = Date.now, logger = console,
 } = {}) {
   let job = initialJob
   let context
@@ -71,7 +78,7 @@ export async function processClaimedJob(initialJob, {
       }
       job = await store.checkpoint(job, 'device_work', { selectedDeviceId: binding.device_id, bindingId: binding.id, runbookId: decision.runbookId })
       let pc
-      try { pc = getPc() } catch {
+      try { pc = getPc(binding) } catch {
         return finish('human_owned', { code: 'connection_not_configured', customerSummary: 'A Kocre operator needs to connect the authorized device service.', publicSender: 'system' }, 'Your request and the authorized device are recorded. The technician’s device connection still needs configuration, so this request is in the human support queue.')
       }
       const outcome = await execute({ job, binding, runbookId: decision.runbookId, pc, operations: store.operations, now })
