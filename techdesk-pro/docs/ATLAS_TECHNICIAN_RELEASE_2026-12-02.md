@@ -20,6 +20,7 @@ The two bounded runbooks are `health_diagnostics` and `managed_file_restore`. He
 - Initial qualified preview source: `341e4509c318686174e76569c267028357cc824c`.
 - Preview deployment: `dpl_6aUrA1k6bc5738pLbkko8pcbiDob`.
 - Production runtime source: `d1a2ffd63a0c925bc961335a48bb6f5ea08f5a46`, deployment `dpl_6Ljxaa3oHP3dZ7tFzvsgj35rHmbo`. Vercel confirmed READY with permanent alias <https://kocreit.com> and no alias error. The production browser and scheduled-native checks below exercised this deployment.
+- Follow-up display release: PR <https://github.com/kkoly10/IT-Support-E-commerce/pull/45>, reviewed source `a91440ff772741ea23c456bc6753f5e58de4e927`, production merge `eb8f4d1efebdbc75e1c48841f8f8275cfdee563c`, deployment `dpl_G4X5m795c7eH3adjmggeGJW6FbrZ`. Hosted preview and production builds passed, the permanent alias was verified READY, and no backend or database code changed.
 - Personal Commands PR: <https://github.com/kkoly10/personal-commands/pull/159>.
 - Reviewed PC source: `09b59ade849d3d78eaecde6d086d770b10765834`; production merge: `4c8fe0846e9e402f104846b35afeae16abf5321a`.
 - PC production deployment: `dpl_BRuwjMrMJUss1upoVaugQLDouSKs`, permanent origin `https://personal-commands-connection.vercel.app`.
@@ -48,7 +49,11 @@ One hosted check exposed a display inconsistency: a resolved ticket could retain
 
 The real repair also exposed equal transaction timestamps for the initial customer message and saved receipt. The display now places authored messages before system receipts only when timestamps tie, with deterministic ID ordering; earlier timestamps and pagination remain unchanged.
 
-The production UI run found two further display inconsistencies: the Atlas heading/history retained the original general-question title after the actual ticket had a correct issue title, and human ownership took precedence over resolved status in history. A narrow display projection now prefers the linked ticket title and terminal ticket status while preserving stored history and human control. The affected helper suite passes 15/15; this includes the earlier 14 checks and is not an additional independent total. The original production screenshots remain a truthful record of the tested deployment; final display retest evidence identifies the follow-up version separately.
+The production UI run found two further display inconsistencies: the Atlas heading/history retained the original general-question title after the actual ticket had a correct issue title, and human ownership took precedence over resolved status in history. A narrow display projection now prefers the linked ticket title and terminal ticket status while preserving stored history and human control. The affected helper suite passes 15/15; this includes the earlier 14 checks and is not an additional independent total. The original production screenshots remain a truthful record of the tested deployment.
+
+The final production display retest passed all six read-only checks on source `eb8f4d1efebdbc75e1c48841f8f8275cfdee563c`: KIT-12 showed the actual Outlook issue title in both header and history, every visible status showed Resolved, and its complete prior conversation/receipt sequence remained intact. KIT-9 retained its verified repair receipt and correct message order. See `SUPPORT_PRODUCTION_DISPLAY_RETEST.json` and `qa-support-ui/kit12-corrected-title-and-status.jpg`. No additional message, ticket action or native command was requested during this display retest.
+
+Final QA cleanup readback confirmed KIT-8, KIT-9, KIT-11 and KIT-12 resolved, zero queued/running/waiting-device jobs in those conversations, and zero unresolved mutations in the QA organization. The final production deployment's bounded error/fatal log query returned no matching records; this is a release-window observation, not a claim of exhaustive error coverage.
 
 ## Scheduled qualification and correction
 

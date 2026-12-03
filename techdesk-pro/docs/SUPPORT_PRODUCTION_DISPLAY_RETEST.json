@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "completedAtUtc": "2026-12-03T00:21:32Z",
+  "clientTimezone": "America/New_York",
+  "environment": "production",
+  "origin": "https://kocreit.com",
+  "release": {
+    "commit": "eb8f4d1efebdbc75e1c48841f8f8275cfdee563c",
+    "deploymentId": "dpl_G4X5m795c7eH3adjmggeGJW6FbrZ",
+    "provenance": "Release metadata supplied by coordinating release agent after READY verification."
+  },
+  "result": "PASS",
+  "readOnly": true,
+  "scope": "Final title/status display retest on two existing QA conversations; no support actions, messages, device operations or data changes.",
+  "originalEvidence": "SUPPORT_PRODUCTION_UI_QA.json remains unchanged and describes the earlier d1a2ffd release.",
+  "checks": [
+    {
+      "id": "kit12_main_title",
+      "result": "PASS",
+      "observed": "Outlook desktop disconnected; webmail works"
+    },
+    {
+      "id": "kit12_history_title",
+      "result": "PASS",
+      "observed": "Outlook desktop disconnected; webmail works"
+    },
+    {
+      "id": "kit12_history_status",
+      "result": "PASS",
+      "observed": "KIT-12 \u00b7 Resolved"
+    },
+    {
+      "id": "kit12_main_status",
+      "result": "PASS",
+      "observed": "Ticket badge and progress both say Resolved; Still broken remains available."
+    },
+    {
+      "id": "kit12_receipts_preserved",
+      "result": "PASS",
+      "observed": "Original general question and answer, Outlook request, ticket-created receipt, human handoff, first confirmation, reopening and final confirmation all remain visible in the same conversation."
+    },
+    {
+      "id": "kit9_continuity",
+      "result": "PASS",
+      "observed": "KIT-9 remains resolved. The verified managed-configuration repair receipt is unchanged, the customer message precedes the Saved receipt, and the existing device selection remains displayed. Its heading/history now use the saved ticket title Restore approved managed configuration on Kocre QA Mac."
+    }
+  ],
+  "fixtures": {
+    "kit12": {
+      "ticketId": "351309be-c8a7-43ec-9ca6-c54fb4f10cde",
+      "conversationId": "00609eb7-75c0-4c1c-8b3e-c7f86afce52e"
+    },
+    "kit9": {
+      "ticketId": "13f815ba-ae89-4d52-924b-8260c49fea71",
+      "conversationId": "74d9ffe5-302c-405d-b22b-df5d74170985"
+    }
+  },
+  "screenshots": [
+    {
+      "file": "qa-support-ui/kit12-corrected-title-and-status.jpg",
+      "shows": "Correct linked ticket title in the thread/history, Resolved history/main status and preserved lifecycle receipts.",
+      "crop": "Portal workspace; account sidebar/email excluded.",
+      "width": 936,
+      "height": 836,
+      "sha256": "038094a865bfdb7d83d036b71c174231ccc5665ffe423610862a048d801f8b02",
+      "bytes": 89443
+    }
+  ],
+  "browserDeliverable": {
+    "tabId": "21",
+    "url": "https://kocreit.com/portal/atlas?conversation=74d9ffe5-302c-405d-b22b-df5d74170985",
+    "status": "Marked deliverable; browser activity completed."
+  }
+}
