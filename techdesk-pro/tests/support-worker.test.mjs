@@ -171,3 +171,82 @@ test('Still broken and Return to AI actions override stale confirmation or hando
   assert.equal(g.finishes[0].result.intent, 'support_request')
   assert.notEqual(g.finishes[0].result.code, 'human_requested')
 })
+
+
+test('a fifth-attempt uncertain effect hands off with its original evidence and no promised retry', async () => {
+  const f = fixture({ ticket: true, binding: true, attempt: 5, message: 'Please restore the approved managed configuration.' })
+  f.decision.runbookId = 'managed_file_restore'
+  let executions = 0
+  const result = await run(f, { getPc: () => ({}), execute: async () => {
+    executions++
+    return { status: 'pending', resolved: false, code: 'PC_EFFECT_UNKNOWN', customerSummary: 'Checking original receipt.', evidence: { requestId: 'saved-request', operationId: 'saved-operation' } }
+  } })
+  assert.equal(executions, 1)
+  assert.equal(result.outcome, 'human_owned')
+  assert.equal(result.code, 'PC_EFFECT_UNKNOWN')
+  assert.equal(f.finishes.length, 1)
+  const saved = f.finishes[0]
+  assert.equal(saved.state, 'human_owned')
+  assert.equal(saved.result.verified, false)
+  assert.equal(saved.result.retryLimitReached, true)
+  assert.deepEqual(saved.result.evidence, { requestId: 'saved-request', operationId: 'saved-operation' })
+  assert.equal(saved.result.retryAfterSeconds, undefined)
+  assert.equal(saved.ticketStatus, null)
+  assert.equal(saved.publicMessage, saved.result.customerSummary)
+  assert.match(saved.publicMessage, /human support queue/)
+  assert.match(saved.publicMessage, /already in progress still needs its result checked/)
+  assert.doesNotMatch(saved.publicMessage, /queued|retry shortly|will retry/i)
+  assert.equal(f.checkpoints.some(checkpoint => checkpoint.phase === 'waiting_device'), false)
+  assert.equal(f.promotions.length, 0)
+})
+
+test('offline or busy devices on the last allowed attempt explicitly hand off instead of advertising another retry', async t => {
+  for (const code of ['DEVICE_OFFLINE', 'DEVICE_BUSY']) await t.test(code, async () => {
+    const f = fixture({ ticket: true, binding: true, attempt: 5, status: 'resolved', message: 'Please restore the approved managed configuration.' })
+    f.decision.runbookId = 'managed_file_restore'
+    const result = await run(f, { getPc: () => ({}), execute: async () => ({ status: 'blocked', resolved: false, code, customerSummary: 'The selected computer is unavailable.', evidence: {} }) })
+    assert.equal(result.outcome, 'human_owned')
+    assert.equal(f.finishes[0].state, 'human_owned')
+    assert.equal(f.finishes[0].ticketStatus, 'open')
+    assert.equal(f.finishes[0].result.retryLimitReached, true)
+    assert.equal(f.finishes[0].result.retryAfterSeconds, undefined)
+    assert.match(f.finishes[0].publicMessage, /human support queue/)
+  })
+})
+
+test('the reported finish outcome comes from the persisted job state', async () => {
+  const f = fixture({ ticket: true, binding: true, attempt: 4, message: 'Please restore the approved managed configuration.' })
+  f.decision.runbookId = 'managed_file_restore'
+  const finish = f.store.finish
+  f.store.finish = async (job, value) => {
+    const saved = await finish(job, value)
+    return { ...saved, state: 'human_owned', result: { code: 'persisted_retry_limit' } }
+  }
+  const result = await run(f, { getPc: () => ({}), execute: async () => ({ status: 'pending', resolved: false, code: 'PC_EFFECT_UNKNOWN', customerSummary: 'Checking original receipt.', evidence: {} }) })
+  assert.equal(f.finishes[0].state, 'queued')
+  assert.equal(result.outcome, 'human_owned')
+  assert.equal(result.code, 'persisted_retry_limit')
+})
+
+test('the failure path also reports a persisted handoff instead of an unconfirmed retry', async () => {
+  const f = fixture({ ticket: true, attempt: 1 })
+  const finish = f.store.finish
+  f.store.finish = async (job, value) => {
+    const saved = await finish(job, value)
+    return { ...saved, state: 'human_owned', result: { code: 'persisted_retry_limit' } }
+  }
+  const result = await run(f, { decide: async () => { throw Object.assign(new Error('provider unavailable'), { code: 'ai_capacity' }) } })
+  assert.equal(f.finishes[0].state, 'queued')
+  assert.equal(result.outcome, 'human_owned')
+  assert.equal(result.code, 'persisted_retry_limit')
+})
+
+test('a verified recovery may still finish successfully on the last allowed attempt', async () => {
+  const f = fixture({ ticket: true, binding: true, attempt: 5, message: 'Please restore the approved managed configuration.' })
+  f.decision.runbookId = 'managed_file_restore'
+  const result = await run(f, { getPc: () => ({}), execute: async () => ({ status: 'verified', resolved: true, code: 'MANAGED_FILE_ALREADY_CORRECT', customerSummary: 'Fresh checks verified the approved contents.', evidence: { verification: { matched: true } } }) })
+  assert.equal(result.outcome, 'succeeded')
+  assert.equal(f.finishes[0].ticketStatus, 'resolved')
+  assert.equal(f.finishes[0].result.verified, true)
+  assert.equal(f.finishes[0].result.retryLimitReached, undefined)
+})

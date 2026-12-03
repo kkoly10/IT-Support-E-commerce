@@ -48,8 +48,8 @@ export async function processClaimedJob(initialJob, {
       context = await store.context(job)
     }
     const finish = async (state, result, publicMessage, ticketStatus = null) => {
-      await store.finish(job, { state, result: { ...result, intent: decision.intent }, publicMessage, ticketStatus })
-      return { id: job.id, outcome: state, code: result.code || null }
+      const saved = await store.finish(job, { state, result: { ...result, intent: decision.intent }, publicMessage, ticketStatus })
+      return { id: job.id, outcome: saved.state, code: saved.result?.code || result.code || null }
     }
     if (decision.intent === 'request_human') return finish('human_owned', { code: 'human_requested', customerSummary: 'Human support requested.', publicSender: 'system' }, handoffText)
 
@@ -77,6 +77,10 @@ export async function processClaimedJob(initialJob, {
       const result = { code: outcome.code, customerSummary: outcome.customerSummary, evidence: outcome.evidence, publicSender: 'system', verified: outcome.status === 'verified' && outcome.resolved === true }
       if (result.verified) return finish('succeeded', result, outcome.customerSummary + ' This resolves the request to restore that managed configuration. If the original application issue continues, choose “Still broken”.', 'resolved')
       if (outcome.status === 'pending' || ['DEVICE_OFFLINE', 'DEVICE_BUSY'].includes(outcome.code)) {
+        if (job.attempts >= 5) {
+          const customerSummary = 'Automatic recovery could not confirm the outcome. ' + handoffText
+          return finish('human_owned', { ...result, customerSummary, retryLimitReached: true }, customerSummary, terminalTicket ? 'open' : null)
+        }
         job = await store.checkpoint(job, 'waiting_device')
         return finish('queued', { ...result, retryAfterSeconds: 30 }, job.attempts === 1 ? outcome.customerSummary : null)
       }
@@ -102,12 +106,12 @@ export async function processClaimedJob(initialJob, {
     try {
       const retry = job.attempts < 3
       const human = !retry && Boolean(context?.ticket)
-      await store.finish(job, {
+      const saved = await store.finish(job, {
         state: retry ? 'queued' : human ? 'human_owned' : 'failed',
         result: { code, retryAfterSeconds: Math.min(120, 15 * (2 ** Math.max(0, job.attempts - 1))), publicSender: 'system', customerSummary: retry ? 'Your message is saved. Processing will retry shortly.' : 'Your message is saved. Automatic processing needs attention.' },
         publicMessage: retry ? null : human ? 'Your request is saved, but automatic processing could not finish. It is now in the human support queue.' : 'Your message is saved, but Atlas could not finish its response. Use “Retry assistant” to continue, or “Create support request” for hands-on help.',
       })
-      return { id: job.id, outcome: retry ? 'retry_scheduled' : human ? 'human_owned' : 'failed', code }
+      return { id: job.id, outcome: saved.state === 'queued' ? 'retry_scheduled' : saved.state, code: saved.result?.code || code }
     } catch (writeError) {
       if (!isLostLease(writeError)) logger.error?.('support_worker_result_unconfirmed', { job_id: job.id, code: writeError?.code || 'database_unavailable' })
       // The durable lease is deliberately left for scheduled recovery.

@@ -50,7 +50,7 @@ async function fixture(t, options = {}) {
     scope_kind: 'operator', service_order_id: null, scope_evidence: 'Synthetic owner-approved managed configuration fixture only.',
     approved_by: ids.approver, expires_at: '2026-12-03T12:00:00Z', revoked_at: null,
   }
-  const flags = { active: true, ...options }, rows = new Map(), requests = new Map(), calls = [], records = []
+  const flags = { active: true, ...options }, rows = new Map(), requests = new Map(), calls = [], records = [], receiptCalls = [], reconciliations = []
   let writes = 0, metadataCalls = 0
   const rawJob = () => ({ id: job.id, organization_id: job.organizationId, lease_owner: job.leaseOwner, lease_fence: job.leaseFence })
   const current = () => {
@@ -65,6 +65,7 @@ async function fixture(t, options = {}) {
     },
     async begin(args) {
       current()
+      if (flags.foreignOperation && args.mutating) return { operation: null, created: false, blockedOperation: structuredClone(flags.foreignOperation) }
       if (flags.foreignLock && args.mutating) return { operation: null, created: false, blockedOperation: { id: ids.other, pc_request_id: ids.other } }
       const old = rows.get(args.stepKey)
       if (old) {
@@ -79,6 +80,17 @@ async function fixture(t, options = {}) {
       if (flags.wrongOperationTarget && args.mutating) row.pc_device_id = ids.other
       rows.set(args.stepKey, row)
       return { operation: structuredClone(row), created: true, blockedOperation: null }
+    },
+    async reconcile(args) {
+      current()
+      reconciliations.push(structuredClone(args))
+      if (flags.reconcileError) throw flags.reconcileError
+      const original = flags.foreignOperation
+      assert.equal(args.operationId, original.id)
+      const reconciled = { ...structuredClone(original), state: args.evidence.reconciliation === 'original_receipt' ? 'completed' : 'failed', reconciled_by_job_id: flags.reconciledBy ?? job.id }
+      flags.foreignOperation = null
+      await flags.onReconcile?.(reconciled)
+      return reconciled
     },
     async record(args) {
       current()
@@ -138,6 +150,8 @@ async function fixture(t, options = {}) {
       return receipt
     },
     async receipt({ deviceId, requestId }) {
+      receiptCalls.push({ deviceId, requestId })
+      flags.onReceipt?.({ deviceId, requestId })
       assert.equal(deviceId, ids.pc)
       const value = requests.get(requestId)
       if (!value) throw new PersonalCommandsError('DEVICE_REQUEST_UNKNOWN', { stage: 'receipt' })
@@ -145,7 +159,7 @@ async function fixture(t, options = {}) {
     },
   }
   return {
-    job, binding, pc, operations, flags, rows, calls, records, requests, target,
+    job, binding, pc, operations, flags, rows, calls, records, requests, target, receiptCalls, reconciliations,
     get writes() { return writes }, get metadataCalls() { return metadataCalls },
     run(runbookId = RUNBOOKS.RESTORE) { return executeRunbook({ job, binding, pc, operations, runbookId, now: () => instant }) },
   }
@@ -311,4 +325,266 @@ test('restoration rejects arbitrary model-shaped fields, path escapes, inconsist
   f.flags.tools = tools.map(tool => tool.name === 'filesystem.write' ? { ...tool, annotations: { readOnlyHint: true } } : tool)
   const result = await f.run()
   assert.equal(result.code, 'RUNBOOK_CAPABILITY_UNVERIFIED'); assert.equal(f.writes, 0)
+})
+
+
+function cancelledWrite(f, { state = 'unknown' } = {}) {
+  const operation = {
+    id: randomUUID(), job_id: ids.other, organization_id: ids.org,
+    device_binding_id: ids.binding, pc_device_id: ids.pc, pc_request_id: randomUUID(),
+    runbook_id: RUNBOOKS.RESTORE, step_key: 'managed_file_restore:restore:v1',
+    tool: 'filesystem.write', mutating: true, state,
+    args: { path: f.target, content: expected, overwrite: true, operationId: `kocre-${ids.other}-managed-file-restore-v1` },
+  }
+  f.flags.foreignOperation = operation
+  const receipt = {
+    deviceId: ids.pc, requestId: operation.pc_request_id, state: 'completed', pending: false,
+    result: { path: f.target, bytes: Buffer.byteLength(expected), atomic: true, overwritten: true },
+  }
+  f.requests.set(operation.pc_request_id, receipt)
+  return { operation, receipt }
+}
+
+test('a new authorized job recovers a cancelled predecessor receipt and freshly verifies in the same claim without a second write', async t => {
+  const f = await fixture(t, { initial: expected })
+  const { operation } = cancelledWrite(f)
+  let recoveryBoundary
+  f.flags.onReconcile = () => { recoveryBoundary = f.calls.length }
+  const result = await f.run()
+  assert.equal(result.status, 'verified')
+  assert.equal(result.code, 'MANAGED_FILE_ALREADY_CORRECT')
+  assert.equal(result.resolved, true)
+  assert.equal(f.writes, 0)
+  assert.deepEqual(f.receiptCalls, [{ deviceId: ids.pc, requestId: operation.pc_request_id }])
+  assert.equal(f.reconciliations.length, 1)
+  assert.equal(f.reconciliations[0].operationId, operation.id)
+  assert.equal(f.reconciliations[0].jobId, ids.job)
+  assert.equal(f.reconciliations[0].receipt.requestId, operation.pc_request_id)
+  assert.equal(operation.state, 'unknown', 'receipt recovery does not revive the original job')
+  assert.deepEqual(result.evidence.priorOperationRecovery, { operationId: operation.id, requestId: operation.pc_request_id })
+  assert.equal(f.calls.slice(recoveryBoundary).filter(call => call.tool === 'filesystem.read').length, 2)
+  assert.equal(new Set(f.calls.filter(call => call.tool === 'filesystem.read').map(call => call.requestId)).size, 3)
+})
+
+test('reconciled predecessor observations are never reused to decide the next change', async t => {
+  const f = await fixture(t, { initial: expected })
+  cancelledWrite(f)
+  f.flags.onReconcile = () => fs.writeFile(f.target, 'changed after recovery\n')
+  const result = await f.run()
+  assert.equal(result.code, 'MANAGED_FILE_RESTORED')
+  assert.equal(f.writes, 1)
+  assert.equal(await fs.readFile(f.target, 'utf8'), expected)
+})
+
+test('a database-proven prepared predecessor uses no receipt query and does not dispatch its abandoned write', async t => {
+  const f = await fixture(t, { initial: expected })
+  cancelledWrite(f, { state: 'prepared' })
+  const result = await f.run()
+  assert.equal(result.code, 'MANAGED_FILE_ALREADY_CORRECT')
+  assert.equal(result.resolved, true)
+  assert.equal(f.writes, 0)
+  assert.equal(f.receiptCalls.length, 0)
+  assert.deepEqual(f.reconciliations[0].receipt, {})
+  assert.equal(f.reconciliations[0].evidence.reconciliation, 'never_dispatched')
+})
+
+test('missing and pending predecessor receipts retain the lock without a replacement request', async t => {
+  for (const kind of ['missing', 'queued', 'dispatched', 'unknown', 'pending', 'unknown_effect']) await t.test(kind, async t => {
+    const f = await fixture(t, { initial: expected })
+    const { operation, receipt } = cancelledWrite(f)
+    if (kind === 'missing') f.requests.delete(operation.pc_request_id)
+    else if (kind === 'pending') receipt.pending = true
+    else if (kind === 'unknown_effect') receipt.result.effectOutcome = 'unknown'
+    else receipt.state = kind
+    const result = await f.run()
+    assert.equal(result.status, 'pending')
+    assert.equal(result.code, 'PC_EFFECT_UNKNOWN')
+    assert.equal(result.resolved, false)
+    assert.equal(f.writes, 0)
+    assert.equal(f.reconciliations.length, 0)
+    assert.equal(f.flags.foreignOperation.pc_request_id, operation.pc_request_id)
+    assert.equal(f.receiptCalls.length, 1)
+  })
+})
+
+test('malformed or foreign predecessor identity cannot even query a receipt', async t => {
+  for (const change of [
+    { organization_id: ids.other }, { pc_device_id: ids.other }, { job_id: ids.job },
+    { tool: 'shell.exec' }, { mutating: false },
+  ]) await t.test(JSON.stringify(change), async t => {
+    const f = await fixture(t, { initial: expected })
+    const { operation } = cancelledWrite(f)
+    Object.assign(operation, change)
+    const result = await f.run()
+    assert.equal(result.code, 'DEVICE_RECONCILIATION_REQUIRED')
+    assert.equal(result.resolved, false)
+    assert.equal(f.writes, 0)
+    assert.equal(f.receiptCalls.length, 0)
+    assert.equal(f.reconciliations.length, 0)
+  })
+})
+
+test('mismatched or unverified predecessor receipts cannot clear an uncertain lock', async t => {
+  const cases = [
+    ['request', r => { r.requestId = ids.other }, 'PC_RESPONSE_IDENTITY_MISMATCH'],
+    ['device', r => { r.deviceId = ids.other }, 'PC_RESPONSE_IDENTITY_MISMATCH'],
+    ['path', r => { r.result.path = '/another-file' }, 'PC_NATIVE_RESULT_UNVERIFIED'],
+    ['bytes', r => { r.result.bytes++ }, 'PC_NATIVE_RESULT_UNVERIFIED'],
+    ['atomic', r => { r.result.atomic = false }, 'PC_NATIVE_RESULT_UNVERIFIED'],
+    ['overwritten', r => { r.result.overwritten = false }, 'PC_NATIVE_RESULT_UNVERIFIED'],
+    ['native error', r => { r.result.error = { code: 'NATIVE_FAILED' } }, 'PC_NATIVE_RESULT_UNVERIFIED'],
+    ['native failure', r => { r.result.success = false }, 'PC_NATIVE_RESULT_UNVERIFIED'],
+    ['unverified', r => { r.result.executionVerified = false }, 'PC_NATIVE_RESULT_UNVERIFIED'],
+  ]
+  for (const [label, change, code] of cases) await t.test(label, async t => {
+    const f = await fixture(t, { initial: expected })
+    const { receipt } = cancelledWrite(f)
+    change(receipt)
+    const result = await f.run()
+    assert.equal(result.code, code)
+    assert.equal(result.resolved, false)
+    assert.equal(f.writes, 0)
+    assert.equal(f.reconciliations.length, 0)
+    assert.ok(f.flags.foreignOperation)
+  })
+})
+
+test('an authoritative not-started receipt is recorded without resubmitting the old action', async t => {
+  const f = await fixture(t, { initial: expected })
+  const { receipt } = cancelledWrite(f)
+  receipt.state = 'not_started'
+  receipt.result = null
+  const result = await f.run()
+  assert.equal(result.code, 'MANAGED_FILE_ALREADY_CORRECT')
+  assert.equal(f.reconciliations[0].receipt.state, 'not_started')
+  assert.equal(f.writes, 0)
+})
+
+test('takeover during predecessor lookup fences recording and preserves uncertainty', async t => {
+  const f = await fixture(t, { initial: expected })
+  cancelledWrite(f)
+  f.flags.onReceipt = () => { f.flags.active = false }
+  const result = await f.run()
+  assert.equal(result.code, 'SUPPORT_LEASE_INVALID')
+  assert.equal(result.resolved, false)
+  assert.equal(f.reconciliations.length, 0)
+  assert.equal(f.writes, 0)
+  assert.ok(f.flags.foreignOperation)
+})
+
+test('completed native refusals with explicit no-effect evidence can be reconciled', async t => {
+  for (const marker of ['effectOutcome', 'error.outcome']) await t.test(marker, async t => {
+    const f = await fixture(t, { initial: expected })
+    const { receipt } = cancelledWrite(f)
+    receipt.result = { error: { code: 'POLICY_BLOCKED' }, success: false }
+    if (marker === 'effectOutcome') receipt.result.effectOutcome = 'not_started'
+    else receipt.result.error.outcome = 'not_started'
+    const result = await f.run()
+    assert.equal(result.status, 'verified')
+    assert.equal(result.code, 'MANAGED_FILE_ALREADY_CORRECT')
+    assert.equal(f.reconciliations[0].evidence.reconciliation, 'original_no_effect_receipt')
+    assert.equal(f.writes, 0)
+  })
+})
+
+test('contradictory no-effect receipts cannot release an uncertain predecessor', async t => {
+  for (const conflicting of [
+    { effectOutcome: 'unknown' }, { effectOutcome: 'completed' }, { success: true },
+    { atomic: true }, { overwritten: true }, { bytes: 1 }, { error: { outcome: 'unknown' } },
+  ]) await t.test(JSON.stringify(conflicting), async t => {
+    const f = await fixture(t, { initial: expected })
+    const { receipt } = cancelledWrite(f)
+    receipt.state = 'not_started'
+    receipt.result = { error: { code: 'POLICY_BLOCKED', outcome: 'not_started' }, ...conflicting }
+    const result = await f.run()
+    assert.equal(result.resolved, false)
+    assert.equal(f.reconciliations.length, 0)
+    assert.equal(f.writes, 0)
+    assert.ok(f.flags.foreignOperation)
+  })
+})
+
+test('a terminal operation already reconciled by a competing authorized job is accepted without ownership transfer', async t => {
+  const f = await fixture(t, { initial: expected, reconciledBy: ids.approver })
+  const { operation } = cancelledWrite(f)
+  const result = await f.run()
+  assert.equal(result.status, 'verified')
+  assert.equal(f.reconciliations.length, 1)
+  assert.equal(f.writes, 0)
+  assert.equal(result.evidence.priorOperationRecovery.operationId, operation.id)
+  assert.equal(f.job.id, ids.job)
+})
+
+test('repeated predecessor recovery is bounded without dispatching a new write', async t => {
+  const f = await fixture(t, { initial: expected })
+  cancelledWrite(f)
+  f.flags.onReconcile = () => { cancelledWrite(f) }
+  const result = await f.run()
+  assert.equal(result.status, 'pending')
+  assert.equal(result.code, 'PC_PRIOR_OPERATION_RECONCILED')
+  assert.equal(result.resolved, false)
+  assert.equal(f.reconciliations.length, 2)
+  assert.equal(f.writes, 0)
+})
+
+
+test('same-job lost responses keep their mutation lock when no-effect receipts contradict a write result', async t => {
+  const cases = [
+    ['success', 'not_started', { success: true }],
+    ['atomic', 'not_started', { atomic: true }],
+    ['overwritten', 'not_started', { overwritten: true }],
+    ['bytes', 'not_started', { bytes: Buffer.byteLength(expected) }],
+    ['completed outcome', 'not_started', { effectOutcome: 'completed' }],
+    ['completed error outcome', 'not_started', { error: { code: 'MODE_READ_ONLY', outcome: 'completed' } }],
+    ['known refusal with write evidence', 'completed', { error: { code: 'MODE_READ_ONLY' }, atomic: true }],
+  ]
+  for (const [label, state, conflicting] of cases) await t.test(label, async t => {
+    const f = await fixture(t, { loseWriteResponse: true })
+    const first = await f.run()
+    assert.equal(first.status, 'pending'); assert.equal(f.writes, 1)
+    const operation = [...f.rows.values()].find(row => row.mutating)
+    const requestId = operation.pc_request_id
+    f.requests.set(requestId, { deviceId: ids.pc, requestId, state, pending: false,
+      result: { error: { code: 'MODE_READ_ONLY' }, ...conflicting } })
+    const second = await f.run()
+    assert.equal(second.resolved, false)
+    assert.equal(operation.state, 'unknown')
+    assert.equal(operation.evidence.noEffect, false)
+    assert.equal(operation.pc_request_id, requestId)
+    assert.equal(f.writes, 1)
+    assert.equal(f.calls.filter(call => call.tool === 'filesystem.write').length, 1)
+    assert.deepEqual(f.receiptCalls, [{ deviceId: ids.pc, requestId }])
+  })
+})
+
+test('same-job known native refusal and explicit no-effect evidence remain safe after a lost response', async t => {
+  for (const explicit of [false, true]) await t.test(explicit ? 'explicit no-effect' : 'known native refusal', async t => {
+    const f = await fixture(t, { loseWriteResponse: true, writeRefusal: 'MODE_READ_ONLY' })
+    const first = await f.run()
+    assert.equal(first.status, 'pending'); assert.equal(f.writes, 0)
+    const operation = [...f.rows.values()].find(row => row.mutating)
+    if (explicit) f.requests.set(operation.pc_request_id, {
+      deviceId: ids.pc, requestId: operation.pc_request_id, state: 'completed', pending: false,
+      result: { success: false, effectOutcome: 'not_started', error: { code: 'NATIVE_DECLINED' } },
+    })
+    const second = await f.run()
+    assert.equal(second.resolved, false)
+    assert.equal(second.code, explicit ? 'NATIVE_DECLINED' : 'MODE_READ_ONLY')
+    assert.equal(operation.state, 'failed')
+    assert.equal(operation.evidence.noEffect, true)
+    assert.equal(f.writes, 0)
+    assert.equal(f.calls.filter(call => call.tool === 'filesystem.write').length, 1)
+  })
+})
+
+test('a predecessor refusal code still requires explicit provider no-effect evidence', async t => {
+  const f = await fixture(t, { initial: expected })
+  const { receipt } = cancelledWrite(f)
+  receipt.result = { error: { code: 'MODE_READ_ONLY' } }
+  const result = await f.run()
+  assert.equal(result.code, 'PC_NATIVE_RESULT_UNVERIFIED')
+  assert.equal(result.resolved, false)
+  assert.equal(f.reconciliations.length, 0)
+  assert.equal(f.writes, 0)
+  assert.ok(f.flags.foreignOperation)
 })

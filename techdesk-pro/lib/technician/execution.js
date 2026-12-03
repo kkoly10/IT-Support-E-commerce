@@ -8,6 +8,24 @@ import {
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const codeOf = error => /^[A-Z][A-Z0-9_]{1,79}$/.test(error?.code || '') ? error.code : 'EXECUTION_UNAVAILABLE'
+// A refusal code may establish no effect only when the receipt contains no
+// contradictory evidence of a completed write. Cross-job recovery additionally
+// requires an explicit provider not-started outcome, matching its SQL boundary.
+function confirmedNoEffect(receipt, { allowKnownRefusal = false } = {}) {
+  const result = receipt?.result
+  if (!object(receipt) || receipt.pending !== false || !['completed', 'not_started'].includes(receipt.state) ||
+      !(result == null || object(result)) ||
+      ![undefined, null, 'not_started'].includes(result?.effectOutcome) ||
+      ![undefined, null, 'not_started'].includes(result?.error?.outcome) ||
+      result?.success === true || result?.atomic === true || result?.overwritten === true ||
+      ![undefined, null, 0].includes(result?.bytes)) return false
+  if (receipt.state === 'not_started') return true
+  const failed = object(result) && (result.error !== undefined && result.error !== null || result.success === false)
+  const explicit = result?.effectOutcome === 'not_started' || result?.error?.outcome === 'not_started'
+  const knownRefusal = allowKnownRefusal && PC_REFUSAL_CODES.has(codeOf(result?.error))
+  return failed && (explicit || knownRefusal)
+}
+
 const summaries = {
   DEVICE_OFFLINE: 'The selected computer is offline. The request remains saved for follow-up.',
   DEVICE_BUSY: 'The selected computer is busy. The request remains saved for follow-up.',
@@ -15,6 +33,7 @@ const summaries = {
   PRIVATE_HUMAN_ACTIVE: 'The selected computer is in private mode. No further actions will start.',
   MODE_READ_ONLY: 'The computer currently permits observation only. The configuration was not restored.',
   DEVICE_RECONCILIATION_REQUIRED: 'An earlier action on this computer needs its outcome checked before another change can start.',
+  PC_PRIOR_OPERATION_RECONCILED: 'The earlier action’s outcome has been checked. A fresh inspection is queued before further work.',
   PC_EFFECT_UNKNOWN: 'The action has no confirmed outcome yet. Its original receipt will be checked before any further change.',
   PC_OPERATION_PENDING: 'The computer is still processing the saved action. Its outcome has not been verified yet.',
   FILE_POSTCONDITION_FAILED: 'The managed configuration did not match the required state after the check. The issue remains open for review.',
@@ -53,7 +72,20 @@ function checkedOperation(value, { job, binding, runbookId, stepKey, tool, args,
  * Each operation is committed before dispatch. A failed fence/publication
  * retains its existing durable state; a caller must not finish the job as fixed.
  */
-export async function executeRunbook({ job: suppliedJob, binding: suppliedBinding, runbookId, pc, operations, now = Date.now } = {}) {
+export async function executeRunbook(options = {}) {
+  let recovery = null, outcome
+  // Receipt recovery changes what is known about the device. One bounded fresh
+  // pass avoids stale observations without consuming a new queue claim.
+  for (let pass = 0; pass < 2; pass++) {
+    outcome = await executeRunbookAttempt(options)
+    if (recovery) outcome.evidence = { ...outcome.evidence, priorOperationRecovery: recovery }
+    if (outcome.code !== 'PC_PRIOR_OPERATION_RECONCILED') return outcome
+    recovery = { operationId: outcome.evidence.blockedOperationId, requestId: outcome.evidence.blockedRequestId }
+  }
+  return outcome
+}
+
+async function executeRunbookAttempt({ job: suppliedJob, binding: suppliedBinding, runbookId, pc, operations, now = Date.now } = {}) {
   const evidence = { runbookId, runbookVersion: 1 }
   try {
     if (!Object.values(RUNBOOKS).includes(runbookId) || !pc || !operations ||
@@ -116,7 +148,7 @@ export async function executeRunbook({ job: suppliedJob, binding: suppliedBindin
       const result = receipt.result
       if (receipt.state === 'not_started' || result?.error || result?.success === false || result?.executionVerified === false) {
         const code = codeOf(result?.error || { code: 'PC_NATIVE_RESULT_FAILED' })
-        const notStarted = receipt.state === 'not_started' || result?.effectOutcome === 'not_started' || result?.error?.outcome === 'not_started' || PC_REFUSAL_CODES.has(code)
+        const notStarted = confirmedNoEffect(receipt, { allowKnownRefusal: true })
         await record(operation, operation.mutating && !notStarted ? 'unknown' : 'failed', receipt, { code, noEffect: notStarted })
         rejectExecution(code, { evidence: { operationId: operation.id, requestId: operation.pc_request_id, effectOutcome: notStarted ? 'not_started' : operation.mutating ? 'unknown' : 'observation_failed' } })
       }
@@ -129,14 +161,66 @@ export async function executeRunbook({ job: suppliedJob, binding: suppliedBindin
       return result
     }
 
+    async function reconcileBlockedOperation(blocked) {
+      const reference = { blockedOperationId: blocked?.id, blockedRequestId: blocked?.pc_request_id }
+      // A new job may check the receipt of a cancelled predecessor. It never
+      // inherits that predecessor's dispatch authority or submits its tool again.
+      if (typeof operations.reconcile !== 'function' || !object(blocked) ||
+          !UUID.test(blocked.id || '') || !UUID.test(blocked.job_id || '') || blocked.job_id === job.id ||
+          !UUID.test(blocked.pc_request_id || '') || blocked.organization_id !== job.organizationId ||
+          blocked.pc_device_id !== binding.pcDeviceId || blocked.mutating !== true ||
+          blocked.runbook_id !== RUNBOOKS.RESTORE || blocked.tool !== 'filesystem.write' ||
+          !['prepared', 'dispatched', 'pending', 'unknown'].includes(blocked.state) ||
+          !object(blocked.args) || typeof blocked.args.path !== 'string' ||
+          typeof blocked.args.content !== 'string' || blocked.args.overwrite !== true ||
+          blocked.args.operationId !== `kocre-${blocked.job_id}-managed-file-restore-v1`) {
+        rejectExecution('DEVICE_RECONCILIATION_REQUIRED', { evidence: reference })
+      }
+      await assertCurrent()
+      let receipt = {}, reconciliation = 'never_dispatched', expectedState = 'failed'
+      if (blocked.state !== 'prepared') {
+        try { receipt = await pc.receipt({ deviceId: binding.pcDeviceId, requestId: blocked.pc_request_id }) }
+        catch (error) {
+          rejectExecution('PC_EFFECT_UNKNOWN', { status: 'pending', evidence: { ...reference, receiptCode: codeOf(error) } })
+        }
+        checkReceiptIdentity(receipt, blocked)
+        const result = receipt.result
+        if (receipt.pending || ['queued', 'dispatched', 'unknown'].includes(receipt.state) || result?.effectOutcome === 'unknown') {
+          rejectExecution('PC_EFFECT_UNKNOWN', { status: 'pending', evidence: reference })
+        }
+        const completed = receipt.state === 'completed' && object(result) &&
+          (result.error === undefined || result.error === null) && result.success !== false && result.executionVerified !== false &&
+          !['unknown', 'not_started'].includes(result.effectOutcome) &&
+          result.path === blocked.args.path && result.bytes === Buffer.byteLength(blocked.args.content, 'utf8') &&
+          result.atomic === true && result.overwritten === true
+        const noEffect = confirmedNoEffect(receipt)
+        if (!completed && !noEffect) rejectExecution('PC_NATIVE_RESULT_UNVERIFIED', { evidence: reference })
+        expectedState = completed ? 'completed' : 'failed'
+        reconciliation = noEffect ? 'original_no_effect_receipt' : 'original_receipt'
+      }
+      // SQL independently checks the original immutable operation and terminal
+      // source job. Only a current same-tenant/device lease may record this result.
+      await assertCurrent()
+      const reconciled = await operations.reconcile({
+        ...authorityFields, operationId: blocked.id, receipt,
+        evidence: { reconciliation, recordedAt: new Date(now()).toISOString() },
+      })
+      if (!object(reconciled) || reconciled.id !== blocked.id || reconciled.job_id !== blocked.job_id ||
+          reconciled.organization_id !== job.organizationId || reconciled.pc_device_id !== binding.pcDeviceId ||
+          reconciled.pc_request_id !== blocked.pc_request_id || !UUID.test(reconciled.reconciled_by_job_id || '') ||
+          reconciled.state !== expectedState || canonical(reconciled.args) !== canonical(blocked.args)) {
+        rejectExecution('OPERATION_SAVE_UNCONFIRMED')
+      }
+      // Earlier observations preceded receipt recovery. Start a new invocation
+      // before deciding whether another change is necessary.
+      rejectExecution('PC_PRIOR_OPERATION_RECONCILED', { status: 'pending', evidence: reference })
+    }
+
     async function runOperation({ stepKey, tool, args, mutating = false, skip = false, validateResult }) {
       assertNativeTool(catalog, tool, args, mutating)
       await assertCurrent()
       const created = await operations.begin({ ...authorityFields, stepKey, tool, args, mutating })
-      if (created?.blockedOperation) {
-        const blocked = created.blockedOperation
-        rejectExecution('DEVICE_RECONCILIATION_REQUIRED', { evidence: { blockedOperationId: blocked.id, blockedRequestId: blocked.pc_request_id } })
-      }
+      if (created?.blockedOperation) await reconcileBlockedOperation(created.blockedOperation)
       const operation = checkedOperation(created, { job, binding, runbookId, stepKey, tool, args, mutating })
       if (operation.state === 'failed') {
         if (operation.evidence?.code === 'RESTORE_NOT_NEEDED') return { skipped: true, operation }

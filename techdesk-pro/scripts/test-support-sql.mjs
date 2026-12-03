@@ -330,6 +330,199 @@ try {
     await denied(rpc('support_enqueue_ticket',{...args,p_actor_id:ids.bob}),'42501')
     await denied(rpc('support_enqueue_ticket',args,'authenticated',ids.alice),'42501')
   })
+
+  // Reproduce recovery across cancellation using the original migration first.
+  // Every row below belongs to this disposable cluster; no application URL or
+  // provider credential is read and no native computer operation is submitted.
+  async function reconciliationFixture({ state='unknown', cancel=true, org=ids.orgA, actor=ids.alice, sameConversation=true } = {}) {
+    await owner.query("update support_requests set created_at=clock_timestamp()-interval '2 minutes'");
+    const deviceId=randomUUID(),pcDeviceId=randomUUID();
+    await owner.query("insert into devices(id,organization_id,name) values($1,$2,'Reconciliation fixture')",[deviceId,org]);
+    const b=(await owner.query("insert into support_device_bindings(organization_id,device_id,pc_device_id,approved_runbooks,runbook_config,scope_kind,scope_evidence,approved_by,expires_at) values($1,$2,$3,array['managed_file_restore'],$4,'operator','Explicit isolated receipt-reconciliation fixture',$5,clock_timestamp()+interval '1 hour') returning *",[org,deviceId,pcDeviceId,{managed_file_restore:restoreConfig},ids.admin])).rows[0];
+    let snapshot=await message({requestedAction:'request_support',deviceId},randomUUID(),actor);
+    let old=(await claim(snapshot.conversation.id,'original-'+randomUUID())).job;old=await pin(old,b);
+    const args={path:restoreConfig.path,content:restoreContent,overwrite:true,operationId:'kocre-'+old.id+'-managed-file-restore-v1'};
+    const op=(await beginOp(old,{p_binding_id:b.id,p_args:args})).operation;
+    if(state!=='prepared')await recordOp(old,op,'dispatched');
+    if(state==='unknown'||state==='pending')await recordOp(old,op,state);
+    if(cancel)snapshot=await action(snapshot,'request_human',{},actor);
+    let currentSnapshot;
+    if(cancel&&sameConversation)currentSnapshot=await action(snapshot,'return_to_ai',{},ids.admin);
+    else currentSnapshot=await message({requestedAction:'request_support',deviceId},randomUUID(),actor);
+    let current=(await claim(currentSnapshot.conversation.id,'reconciler-'+randomUUID())).job;current=await pin(current,b);
+    return {b,old,current,op,snapshot,currentSnapshot,actor,deviceId,org};
+  }
+  const reconcile=(f,receipt,evidence={},extras={},role='service_role')=>rpc('support_reconcile_operation',{
+    p_operation_id:f.op.id,...fence(f.current),p_binding_id:f.b.id,p_runbook_id:'managed_file_restore',
+    p_receipt:receipt,p_evidence:evidence,...extras
+  },role,role==='authenticated'?f.actor:null);
+  const completedReceipt=f=>({deviceId:f.b.pc_device_id,requestId:f.op.pc_request_id,state:'completed',pending:false,
+    result:{path:restoreConfig.path,bytes:restoreConfig.expectedBytes,atomic:true,overwritten:true}});
+  const readOperation=async f=>(await owner.query('select * from technician_operations where id=$1',[f.op.id])).rows[0];
+  let recoveryFixture;
+  await test('pre-fix reproduction: takeover cancels the only job allowed to reconcile its uncertain target lock',async()=>{
+    recoveryFixture=await reconciliationFixture({sameConversation:false});
+    const blocked=await beginOp(recoveryFixture.current,{p_binding_id:recoveryFixture.b.id,
+      p_args:{path:restoreConfig.path,content:restoreContent,overwrite:true,operationId:'kocre-'+recoveryFixture.current.id+'-managed-file-restore-v1'}});
+    assert.equal(blocked.operation,null);assert.equal(blocked.blockedOperation.id,recoveryFixture.op.id);
+    await denied(recordOp(recoveryFixture.old,recoveryFixture.op,'completed'),'40001');
+    assert.equal((await readOperation(recoveryFixture)).state,'unknown');
+    assert.equal((await owner.query("select to_regprocedure('public.support_reconcile_operation(uuid,uuid,text,bigint,uuid,text,jsonb,jsonb)') value")).rows[0].value,null);
+    assert.equal((await claim(recoveryFixture.snapshot.conversation.id,'cannot-reclaim-cancelled')).job,null);
+  });
+  await test('the additive reconciliation migration applies and keeps receipt recovery service-only',async()=>{
+    await owner.query(await readFile(join(root,'supabase/migrations/20261203003751_support_operation_reconciliation.sql'),'utf8'));
+    await denied(reconcile(recoveryFixture,completedReceipt(recoveryFixture),{}, {},'authenticated'),'42501');
+    await denied(reconcile(recoveryFixture,completedReceipt(recoveryFixture),{}, {},'anon'),'42501');
+    const acl=await owner.query("select has_function_privilege('service_role','public.support_reconcile_operation(uuid,uuid,text,bigint,uuid,text,jsonb,jsonb)','EXECUTE') service,has_function_privilege('authenticated','public.support_reconcile_operation(uuid,uuid,text,bigint,uuid,text,jsonb,jsonb)','EXECUTE') browser");
+    assert.equal(acl.rows[0].service,true);assert.equal(acl.rows[0].browser,false);
+  });
+  await test('unknown, pending, missing, foreign and malformed receipts cannot release an uncertain target lock',async()=>{
+    const f=recoveryFixture,valid=completedReceipt(f);
+    const bad=[
+      {},{...valid,deviceId:randomUUID()},{...valid,requestId:randomUUID()},
+      {...valid,pending:true},{...valid,state:'unknown'},{...valid,state:'queued'},
+      {...valid,result:null},{...valid,result:{...valid.result,path:'/different'}},
+      {...valid,result:{...valid.result,bytes:restoreConfig.expectedBytes+1}},
+      {...valid,result:{...valid.result,bytes:String(restoreConfig.expectedBytes)}},
+      {...valid,result:{...valid.result,atomic:false}},{...valid,result:{...valid.result,overwritten:false}},
+      {...valid,result:{...valid.result,error:{code:'FAILED'}}},
+      {...valid,result:{...valid.result,success:false}},
+      {...valid,result:{...valid.result,executionVerified:false}},
+      {...valid,result:{...valid.result,effectOutcome:'unknown'}}
+    ];
+    for(const receipt of bad)await denied(reconcile(f,receipt,{noEffect:true}),'22023');
+    await denied(reconcile(f,{}, {reconciliation:'never_dispatched'}),'22023');
+    await denied(reconcile(f,valid,{verified:true}),'22023');
+    const persisted=await readOperation(f);
+    assert.equal(persisted.state,'unknown');assert.equal(persisted.reconciled_by_job_id,null);
+  });
+  await test('a fresh authorized worker reconciles the original receipt without changing the cancelled source or its human ticket',async()=>{
+    const f=recoveryFixture;
+    const before=(await owner.query("select (select to_jsonb(j) from technician_jobs j where j.id=$1) job,(select to_jsonb(c) from support_conversations c where c.id=$2) conversation,(select to_jsonb(t) from tickets t where t.id=$3) ticket",[f.old.id,f.snapshot.conversation.id,f.snapshot.ticket.id])).rows[0];
+    const result=await reconcile(f,completedReceipt(f));
+    assert.equal(result.id,f.op.id);assert.equal(result.state,'completed');
+    assert.equal(result.pc_request_id,f.op.pc_request_id);assert.equal(result.reconciled_by_job_id,f.current.id);
+    assert.equal(result.evidence.verified,false);assert.equal(result.evidence.noEffect,false);
+    const after=(await owner.query("select (select to_jsonb(j) from technician_jobs j where j.id=$1) job,(select to_jsonb(c) from support_conversations c where c.id=$2) conversation,(select to_jsonb(t) from tickets t where t.id=$3) ticket",[f.old.id,f.snapshot.conversation.id,f.snapshot.ticket.id])).rows[0];
+    assert.deepEqual(after,before);assert.equal(after.job.state,'cancelled');assert.equal(after.conversation.control_mode,'human');
+    const replay=await reconcile(f,completedReceipt(f));assert.deepEqual(replay,result);
+    await denied(finish(f.current,{p_result:{verified:true},p_ticket_status:'resolved'}),'22023');
+    assert.equal((await owner.query('select count(*)::int n from technician_operations where job_id=$1',[f.current.id])).rows[0].n,0);
+  });
+  await test('receipt recovery requires the current fence, exact tenant and exact provider target',async()=>{
+    const f=await reconciliationFixture(),other=await reconciliationFixture(),foreign=await reconciliationFixture({org:ids.orgB,actor:ids.bob});
+    await denied(reconcile(f,completedReceipt(f),{}, {p_fence:Number(f.current.lease_fence)+1}),'40001');
+    await denied(reconcile(other,completedReceipt(f),{}, {p_operation_id:f.op.id}),'42501');
+    await denied(reconcile(foreign,completedReceipt(f),{}, {p_operation_id:f.op.id}),'42501');
+    await denied(reconcile(f,completedReceipt(f),{}, {p_job_id:f.old.id,p_worker_id:f.old.lease_owner,p_fence:f.old.lease_fence}),'40001');
+    await owner.query('update support_device_bindings set revoked_at=clock_timestamp() where id=$1',[f.b.id]);
+    await denied(reconcile(f,completedReceipt(f)),'42501');
+    assert.equal((await readOperation(f)).state,'unknown');
+  });
+  await test('a null runbook cannot borrow a health-only grant to reconcile a prior restore',async()=>{
+    const f=await reconciliationFixture();
+    await owner.query('update support_device_bindings set revoked_at=clock_timestamp() where id=$1',[f.b.id]);
+    const observationOnly=(await owner.query("insert into support_device_bindings(organization_id,device_id,pc_device_id,approved_runbooks,runbook_config,scope_kind,scope_evidence,approved_by,expires_at) values($1,$2,$3,array['health_diagnostics'],'{}'::jsonb,'operator','Explicit observation-only replacement scope',$4,clock_timestamp()+interval '1 hour') returning *",[f.org,f.deviceId,f.b.pc_device_id,ids.admin])).rows[0];
+    f.current=await pin(f.current,observationOnly);
+    await denied(reconcile(f,completedReceipt(f),{}, {p_binding_id:observationOnly.id,p_runbook_id:null}),'42501');
+    assert.equal((await readOperation(f)).state,'unknown');
+  });
+  await test('a different worker cannot reconcile a still-active source job',async()=>{
+    const f=await reconciliationFixture({cancel:false,sameConversation:false});
+    await denied(reconcile(f,completedReceipt(f)),'42501');
+    assert.equal((await readOperation(f)).state,'unknown');
+    assert.equal((await owner.query('select state from technician_jobs where id=$1',[f.old.id])).rows[0].state,'running');
+  });
+  await test('active-source receipt refusal cannot deadlock against the source dispatch lock order',async()=>{
+    const f=await reconciliationFixture({state:'prepared',cancel:false,sameConversation:false});
+    const writer=cluster.getPgClient('postgres','127.0.0.1'),reconciler=cluster.getPgClient('postgres','127.0.0.1');
+    await writer.connect();await reconciler.connect();
+    let dispatch;
+    try{
+      await writer.query('begin');
+      await writer.query("set local statement_timeout='3s'; set local deadlock_timeout='100ms'; set local role service_role");
+      await writer.query('select support_private.lock_job($1,$2,$3)',[f.old.id,f.old.lease_owner,f.old.lease_fence]);
+      await writer.query('select id from technician_operations where id=$1 for update',[f.op.id]);
+      const writerPid=(await writer.query('select pg_backend_pid() pid')).rows[0].pid;
+      await reconciler.query('begin');
+      await reconciler.query("set local statement_timeout='3s'; set local deadlock_timeout='100ms'; set local role service_role");
+      await reconciler.query('select public.support_assert_execution($1,$2,$3,$4,$5)',[f.current.id,f.current.lease_owner,f.current.lease_fence,f.b.id,'managed_file_restore']);
+      // The original writer holds the operation row and now waits for the
+      // current binding. Reconciliation must reject its active source without
+      // taking that operation lock, otherwise these two real sessions deadlock.
+      dispatch=writer.query("select public.support_record_operation($1,$2,$3,$4,'dispatched','{}'::jsonb,'{}'::jsonb) value",[f.op.id,f.old.id,f.old.lease_owner,f.old.lease_fence])
+        .then(result=>({result}),error=>({error}));
+      let waiting=false;
+      for(let attempt=0;attempt<30;attempt++){
+        const row=(await owner.query('select wait_event_type from pg_stat_activity where pid=$1',[writerPid])).rows[0];
+        if(row?.wait_event_type==='Lock'){waiting=true;break}
+        await new Promise(resolve=>setTimeout(resolve,20));
+      }
+      assert.equal(waiting,true,'source dispatch must actually be waiting on the binding lock');
+      let rejection;
+      try{
+        await reconciler.query('select public.support_reconcile_operation($1,$2,$3,$4,$5,$6,$7,$8)',[
+          f.op.id,f.current.id,f.current.lease_owner,f.current.lease_fence,f.b.id,'managed_file_restore',{}, {reconciliation:'never_dispatched'}]);
+      }catch(error){rejection=error}
+      await reconciler.query('rollback');
+      const dispatched=await dispatch;
+      assert.equal(rejection?.code,'42501','active source must be refused before waiting for its operation lock');
+      assert.ifError(dispatched.error);
+      assert.equal(dispatched.result.rows[0].value.state,'dispatched');
+      await writer.query('commit');
+      const stored=await readOperation(f);
+      assert.equal(stored.state,'dispatched');assert.equal(stored.reconciled_by_job_id,null);
+    }finally{
+      await reconciler.query('rollback').catch(()=>{});
+      await dispatch;
+      await writer.query('rollback').catch(()=>{});
+      await writer.end();await reconciler.end();
+    }
+  });
+  await test('immutable original write arguments are checked even after the original job ends',async()=>{
+    const f=await reconciliationFixture();
+    await owner.query("update technician_operations set args=args||jsonb_build_object('path','/forged') where id=$1",[f.op.id]);
+    await denied(reconcile(f,completedReceipt(f)),'23514');
+    assert.equal((await readOperation(f)).state,'unknown');
+  });
+  await test('authoritative no-effect receipts release the old lock but asserted noEffect cannot',async()=>{
+    const f=await reconciliationFixture(),receipt={deviceId:f.b.pc_device_id,requestId:f.op.pc_request_id,state:'not_started',pending:false,result:null};
+    await denied(reconcile(f,{...receipt,state:'unknown'},{noEffect:true}),'22023');
+    for(const result of [{success:true},{atomic:true},{overwritten:true},{bytes:1},{bytes:-1},{bytes:'0'},
+      {effectOutcome:'completed'},{error:{outcome:'completed'}},{effectOutcome:'unknown'}]){
+      await denied(reconcile(f,{...receipt,result}),'22023');
+    }
+    const result=await reconcile(f,receipt);
+    assert.equal(result.state,'failed');assert.equal(result.evidence.noEffect,true);
+    assert.equal(result.evidence.verified,false);assert.equal(result.reconciled_by_job_id,f.current.id);
+    assert.deepEqual(await reconcile(f,receipt),result);
+    await denied(reconcile(f,completedReceipt(f)),'40001');
+    const native=await reconciliationFixture();
+    const nativeFailure={deviceId:native.b.pc_device_id,requestId:native.op.pc_request_id,state:'completed',pending:false,result:{success:false,effectOutcome:'not_started',error:{code:'PATH_NOT_ALLOWED'}}};
+    assert.equal((await reconcile(native,nativeFailure)).state,'failed');
+  });
+  await test('a terminal prepared operation is released only with database proof of never-dispatched state',async()=>{
+    const f=await reconciliationFixture({state:'prepared'}),evidence={reconciliation:'never_dispatched'};
+    await denied(reconcile(f,{},{}),'22023');
+    const result=await reconcile(f,{},evidence);
+    assert.equal(result.state,'failed');assert.equal(result.evidence.noEffect,true);
+    assert.equal(result.evidence.reconciliation,'never_dispatched');
+    assert.equal(result.reconciled_by_job_id,f.current.id);
+    assert.deepEqual(await reconcile(f,{},evidence),result);
+  });
+  await test('concurrent receipt reconcilers preserve one terminal result and one original request identity',async()=>{
+    const f=await reconciliationFixture({sameConversation:false});
+    const snapshot=await message({requestedAction:'request_support',deviceId:f.deviceId});
+    let competitor=(await claim(snapshot.conversation.id,'competing-reconciler')).job;competitor=await pin(competitor,f.b);
+    const results=await Promise.all([reconcile(f,completedReceipt(f)),reconcile({...f,current:competitor},completedReceipt(f))]);
+    assert.deepEqual(results[0],results[1]);
+    assert.ok([f.current.id,competitor.id].includes(results[0].reconciled_by_job_id));
+    assert.equal(results[0].pc_request_id,f.op.pc_request_id);
+    assert.equal((await owner.query('select count(*)::int n from technician_operations where pc_request_id=$1',[f.op.pc_request_id])).rows[0].n,1);
+    assert.equal((await owner.query("select count(*)::int n from technician_operations where pc_device_id=$1 and mutating and state in ('prepared','dispatched','pending','unknown')",[f.b.pc_device_id])).rows[0].n,0);
+  });
+
   await test('rate limit excludes exact retries and limits new intake atomically', async () => {
     await owner.query("update support_requests set created_at=clock_timestamp()-interval '2 minutes'")
     const requestId=randomUUID()

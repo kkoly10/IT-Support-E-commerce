@@ -22,6 +22,10 @@ export function createJobStore(service) {
         p_job_id: jobId, p_worker_id: workerId, p_fence: generation, p_step_key: stepKey,
         p_binding_id: bindingId, p_runbook_id: runbookId, p_tool: tool, p_args: args, p_mutating: mutating,
       }),
+      reconcile: ({ operationId, jobId, workerId, fence: generation, bindingId, runbookId, receipt, evidence }) => rpc(service, 'support_reconcile_operation', {
+        p_operation_id: operationId, p_job_id: jobId, p_worker_id: workerId, p_fence: generation,
+        p_binding_id: bindingId, p_runbook_id: runbookId, p_receipt: receipt, p_evidence: evidence,
+      }),
       record: ({ operationId, jobId, workerId, fence: generation, state, receipt, evidence }) => rpc(service, 'support_record_operation', {
         p_operation_id: operationId, p_job_id: jobId, p_worker_id: workerId, p_fence: generation,
         p_state: state, p_receipt: receipt, p_evidence: evidence,
