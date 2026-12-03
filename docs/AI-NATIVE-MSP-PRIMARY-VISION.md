@@ -2,6 +2,8 @@
 
 **This document is the primary architecture for Kocre IT.** Product, portal, Personal Commands, monitoring, automation and partner integrations should be judged against this design. If another roadmap conflicts with this document, preserve the underlying evidence but treat this vision as the product direction unless the owner explicitly changes it.
 
+The [customer-to-endpoint architecture](KOCRE_CUSTOMER_TO_ENDPOINT_ARCHITECTURE.md) organizes the owner's adopted delivery journey: signup and goals → accepted offer and onboarding account → Kocre-branded package with a tenant-bound invitation → the Personal Commands hub and verified endpoint → chat or monitoring work → scoped action, independent verification and human supervision. It identifies the implemented foundation and the remaining installer, automatic binding and service-authorization work. Portal/onboarding access precedes installation; operational service activation still requires the applicable readiness checks.
+
 ## One target operating mode
 
 Kocre is not being built as a conventional MSP that occasionally uses an AI chat tool.

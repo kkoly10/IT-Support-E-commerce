@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSignupHandler, completeVerifiedSignup, linkOwnedAssessment, signupRecordId } from '../lib/signup-completion.js'
-import { normalizeSignupContext, safeAuthNext, signupResumeHref } from '../lib/signup-context.js'
+import { normalizeDesiredGoals, normalizeSignupContext, safeAuthNext, signupResumeHref } from '../lib/signup-context.js'
 import { discoveryRevision } from '../lib/service-request.js'
 import { database } from './helpers/memory-db.mjs'
 
@@ -75,6 +75,100 @@ test('a free exploratory account has no default purchased or requested service',
   await completeVerifiedSignup({ service: db, user, payload: {}, now })
   assert.equal(db.tables.organizations[0].discovery_profile.service_selection, undefined)
   assert.equal(db.tables.organizations[0].plan, 'pending')
+})
+
+test('goals-first signup stores bounded discovery without selecting or activating a service', async () => {
+  const db = database()
+  const result = await completeVerifiedSignup({ service: db, user, payload: {
+    desiredGoals: '  Make remote support and backups reliable for our two laptops.  ',
+    is_internal_test: true, support_ready: true, client_status: 'active',
+  }, now })
+  const org = db.tables.organizations[0]
+  assert.equal(result.organizationId, org.id)
+  assert.equal(org.discovery_profile.desired_goals, 'Make remote support and backups reliable for our two laptops.')
+  assert.equal(org.discovery_profile.desired_goals_updated_by, user.id)
+  assert.equal(org.discovery_profile.desired_goals_source, 'signup')
+  assert.equal(org.discovery_profile.service_selection, undefined)
+  assert.equal(org.plan, 'pending')
+  assert.equal(org.client_status, 'lead')
+  assert.equal(org.payment_status, 'none')
+  assert.equal(org.is_internal_test, undefined)
+  assert.equal(org.support_ready, undefined)
+})
+
+test('verified email or provider-session recovery restores goals from signup metadata on another device', async () => {
+  const db = database()
+  const authUser = { ...user, user_metadata: { signup_context: {
+    fullName: 'Alex', desiredGoals: 'Connect our computers for scoped support.',
+  } } }
+  await completeVerifiedSignup({ service: db, user: authUser, payload: {}, now })
+  assert.equal(db.tables.organizations[0].discovery_profile.desired_goals, 'Connect our computers for scoped support.')
+  assert.equal(db.tables.organizations[0].discovery_profile.service_selection, undefined)
+})
+
+test('goal-only completion resumes after contact failure without a duplicate workspace or stale write', async () => {
+  const db = database()
+  const payload = { desiredGoals: 'Set up safe support for a Windows laptop.' }
+  db.failNext('organization_contacts', 'upsert')
+  assert.equal((await handlerFor(db)(request(payload))).status, 503)
+  const org = db.tables.organizations[0]
+  const discovery = structuredClone(org.discovery_profile)
+  assert.equal((await handlerFor(db)(request(payload))).status, 200)
+  assert.equal(db.tables.organizations.length, 1)
+  assert.deepEqual(org.discovery_profile, discovery)
+  assert.equal(db.tables.organization_contacts.length, 1)
+})
+
+test('goals may change during unfinished signup after a failed profile insert', async () => {
+  const db = database()
+  db.failNext('profiles', 'upsert')
+  assert.equal((await handlerFor(db)(request({ desiredGoals: 'Original goals for this workspace.' }))).status, 503)
+  const originalId = db.tables.organizations[0].id
+  assert.equal((await handlerFor(db)(request({ desiredGoals: 'Updated goals after thinking about our setup.' }))).status, 200)
+  assert.equal(db.tables.organizations.length, 1)
+  assert.equal(db.tables.organizations[0].id, originalId)
+  assert.equal(db.tables.organizations[0].discovery_profile.desired_goals, 'Updated goals after thinking about our setup.')
+})
+
+test('existing goals edits require a current revision and preserve commercial state and other discovery', async () => {
+  const db = database({
+    profiles: [{ id: user.id, organization_id: 'existing-org', role: 'client', is_primary_contact: false }],
+    organizations: [{ id: 'existing-org', plan: 'secure', client_status: 'active', support_ready: false, payment_status: 'none', discovery_profile: {
+      desired_goals: 'Original goals', notes: 'Keep these notes',
+      service_selection: { service: 'secure', users: 2, note: 'Reviewed needs' },
+    } }],
+  })
+  const org = db.tables.organizations[0]
+  const revision = discoveryRevision(org.discovery_profile)
+  await assert.rejects(completeVerifiedSignup({ service: db, user, payload: { desiredGoals: 'Updated goals' }, now }), { status: 409 })
+  await completeVerifiedSignup({ service: db, user, payload: { desiredGoals: 'Updated goals', expectedRevision: revision }, now })
+  assert.equal(org.discovery_profile.desired_goals, 'Updated goals')
+  assert.equal(org.discovery_profile.notes, 'Keep these notes')
+  assert.equal(org.discovery_profile.service_selection.note, 'Reviewed needs')
+  assert.equal(org.plan, 'secure')
+  assert.equal(org.client_status, 'active')
+  assert.equal(org.support_ready, false)
+  assert.equal(org.payment_status, 'none')
+  await assert.rejects(completeVerifiedSignup({ service: db, user, payload: { desiredGoals: 'Stale replacement', expectedRevision: revision }, now }), { status: 409 })
+  assert.equal(org.discovery_profile.desired_goals, 'Updated goals')
+})
+
+test('ordinary sign-in does not restore stale goals from editable auth metadata', async () => {
+  const db = database({
+    profiles: [{ id: user.id, organization_id: 'existing-org', role: 'client' }],
+    organizations: [{ id: 'existing-org', discovery_profile: { desired_goals: 'Reviewed current goals' } }],
+  })
+  await completeVerifiedSignup({ service: db, user: { ...user, user_metadata: { signup_context: { desiredGoals: 'Old metadata goals' } } }, payload: {}, now })
+  assert.equal(db.tables.organizations[0].discovery_profile.desired_goals, 'Reviewed current goals')
+  assert.equal(db.writes.length, 0)
+})
+
+test('goals normalization bounds untrusted metadata and preserves intentional clearing', () => {
+  assert.equal(normalizeDesiredGoals('  first\r\nsecond\u0000\u0007  '), 'first\nsecond')
+  assert.equal(normalizeDesiredGoals('x'.repeat(2001)).length, 2000)
+  assert.equal(normalizeDesiredGoals({ role: 'admin' }), '')
+  assert.equal(normalizeSignupContext({}, { desiredGoals: 'Saved goals' }).desiredGoals, 'Saved goals')
+  assert.equal(normalizeSignupContext({ desiredGoals: '' }, { desiredGoals: 'Saved goals' }).desiredGoals, '')
 })
 
 test('repeated and concurrent completion creates only one workspace, profile and primary contact', async () => {

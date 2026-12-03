@@ -107,3 +107,65 @@ test('unknown checks, unsupported actions and declined offers cannot write arbit
   assert.equal(declined.status, 'declined')
   assert.throws(() => transitionOrder(declined, 'activate', {}, actor, now), { status: 409 })
 })
+
+function acceptanceOffer(service = 'managed') {
+  return { ...offer(service), activation_mode: 'acceptance', terms_version: 'offer-terms-v1',
+    terms_text: 'Only the exact written scope and prices in this offer are accepted.',
+    terms_hash: 'a'.repeat(64), offer_hash: 'b'.repeat(64) }
+}
+function acknowledgement(order, patch = {}) {
+  return { acknowledged: true, acceptedName: 'Alex Client', termsVersion: order.terms_version,
+    termsHash: order.terms_hash, offerHash: order.offer_hash, ...patch }
+}
+
+test('new offers require published terms while existing helper callers retain manual semantics', () => {
+  const selection = { service: 'remote', users: 1 }
+  const input = { authorizedSignerUserId: actor, scopeSummary: 'Remote help for the agreed named employee.',
+    monthlyCents: 14900, setupCents: 19900, oneTimeCents: null }
+  assert.equal(createWrittenOffer(selection, input, actor, now).activation_mode, undefined)
+  assert.throws(() => createWrittenOffer(selection, input, actor, now, { activationMode: 'acceptance' }), { status: 400 })
+  const published = createWrittenOffer(selection, { ...input, termsText: '  Explicit written commercial terms for this customer.  ' }, actor, now, { activationMode: 'acceptance' })
+  assert.equal(published.activation_mode, 'acceptance')
+  assert.equal(published.terms_version, 'offer-terms-v1')
+  assert.equal(published.terms_text, 'Explicit written commercial terms for this customer.')
+  assert.equal(published.terms_hash, undefined, 'The database computes the authoritative hash')
+})
+
+test('exact new-offer acceptance activates the account without inventing agreement, payment or setup evidence', () => {
+  const quote = acceptanceOffer()
+  const patch = transitionOrder(quote, 'accept', acknowledgement(quote), actor, now)
+  assert.equal(patch.status, 'active')
+  assert.equal(patch.accepted_at, now)
+  assert.equal(patch.activated_by, actor)
+  assert.equal(patch.agreement_verified_at, undefined)
+  assert.equal(patch.payment_verified_at, undefined)
+  assert.equal(patch.setup_completed_at, undefined)
+  assert.equal(patch.check_evidence, undefined)
+  const active = { ...quote, ...patch }
+  assert.ok(activationBlockers(active).includes('External payment receipt must be verified'))
+  assert.throws(() => transitionOrder(active, 'complete_setup', {}, actor, now), { status: 409 })
+  assert.throws(() => transitionOrder(active, 'begin_onboarding', {}, actor, now), { status: 409 })
+  assert.throws(() => transitionOrder(active, 'activate', {}, actor, now), { status: 409 })
+})
+
+test('new acceptance rejects stale offer hashes, missing versions and nonboolean acknowledgement', () => {
+  const quote = acceptanceOffer()
+  for (const patch of [{ termsVersion: undefined }, { termsHash: 'c'.repeat(64) }, { offerHash: 'd'.repeat(64) }]) {
+    assert.throws(() => transitionOrder(quote, 'accept', acknowledgement(quote, patch), actor, now), { status: 409 })
+  }
+  for (const acknowledged of [false, null, undefined, 1, 'true', {}]) {
+    assert.throws(() => transitionOrder(quote, 'accept', acknowledgement(quote, { acknowledged }), actor, now), { status: 400 })
+  }
+})
+
+test('new active orders complete setup only with the existing genuine evidence and tier requirements', () => {
+  let state = acceptanceOffer('secure')
+  state = apply(state, 'accept', acknowledgement(state))
+  state = apply(state, 'record_agreement', { reference: 'executed-external-agreement-51', attested: true })
+  state = apply(state, 'record_payment', { reference: 'verified-external-receipt-51', attested: true })
+  for (const [key] of ACTIVATION_CHECKS.secure) state = apply(state, 'verify_check', { checkKey: key, evidence: 'reviewed-evidence-' + key })
+  assert.deepEqual(activationBlockers(state), [])
+  const patch = transitionOrder(state, 'complete_setup', {}, actor, now)
+  assert.deepEqual(patch, { setup_completed_at: now, setup_completed_by: actor })
+  assert.equal(state.activated_at, now)
+})

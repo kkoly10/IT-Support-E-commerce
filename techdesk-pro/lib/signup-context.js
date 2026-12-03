@@ -6,6 +6,12 @@ function text(value, limit) {
   return typeof value === 'string' ? value.trim().slice(0, limit) : ''
 }
 
+export function normalizeDesiredGoals(value) {
+  return typeof value === 'string'
+    ? value.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, 2000)
+    : ''
+}
+
 // This is editable form context, never an identity, role, or entitlement claim.
 export function normalizeSignupContext(input = {}, fallback = {}) {
   const value = input && typeof input === 'object' && !Array.isArray(input) ? input : {}
@@ -17,6 +23,7 @@ export function normalizeSignupContext(input = {}, fallback = {}) {
     fullName: text(value.fullName ?? previous.fullName, 120),
     companyName: text(value.companyName ?? previous.companyName, 160),
     accountType: (value.accountType ?? previous.accountType) === 'business' ? 'business' : 'personal',
+    desiredGoals: normalizeDesiredGoals(Object.hasOwn(value, 'desiredGoals') ? value.desiredGoals : previous.desiredGoals),
     serviceSelection: selection.service ? selection : null,
     assessmentId: UUID.test(assessmentId) ? assessmentId : null,
   }

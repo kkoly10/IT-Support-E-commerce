@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { createClient } from '../../../lib/supabase/client'
 import { AGREEMENT_DOCUMENTS, REQUIRED_AGREEMENT_KEYS, isDraftVersion } from '../../../lib/agreements'
 import { canSignAgreements } from '../../../lib/contacts'
@@ -119,15 +120,15 @@ export default function PortalAgreementsPage() {
   const activeDoc = activeKey ? AGREEMENT_DOCUMENTS[activeKey] : null
   const signedCount = REQUIRED_AGREEMENT_KEYS.filter((k) => signatureFor(k)).length
   const allSigned = signedCount === REQUIRED_AGREEMENT_KEYS.length
+  const hasDrafts = REQUIRED_AGREEMENT_KEYS.some((key) => isDraftVersion(AGREEMENT_DOCUMENTS[key].version))
   const canSign = canSignAgreements(profile, primaryContacts)
 
   return (
     <div>
       <div className="portal-page-header" style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: '1.6rem', marginBottom: 4 }}>Agreements</h1>
+        <h1 style={{ fontSize: '1.6rem', marginBottom: 4 }}>Agreement library</h1>
         <p style={{ color: 'var(--ink-muted)', fontSize: '0.92rem' }}>
-          Review and sign the agreements that govern your service. Your signature is recorded with a
-          timestamp for both of our records.
+          Review reference documents and recorded acknowledgements. Your published offer terms and acceptance receipt are in <Link href="/portal/activation">Offer &amp; Activation</Link>.
         </p>
       </div>
 
@@ -135,18 +136,17 @@ export default function PortalAgreementsPage() {
         className="dashboard-section"
         style={{
           marginBottom: 20,
-          background: allSigned ? '#f0fdf4' : '#fffbeb',
-          border: `1px solid ${allSigned ? '#bbf7d0' : '#fde68a'}`,
+          background: allSigned && !hasDrafts ? '#f0fdf4' : '#fffbeb',
+          border: `1px solid ${allSigned && !hasDrafts ? '#bbf7d0' : '#fde68a'}`,
         }}
       >
-        <div style={{ fontWeight: 600, color: allSigned ? '#067647' : '#92400e' }}>
-          {allSigned
+        <div style={{ fontWeight: 600, color: allSigned && !hasDrafts ? '#067647' : '#92400e' }}>
+          {hasDrafts ? 'Draft references — not executed agreements.' : allSigned
             ? 'All required agreements signed.'
             : `${signedCount} of ${REQUIRED_AGREEMENT_KEYS.length} required agreements signed.`}
         </div>
         <div style={{ marginTop: 6, color: 'var(--ink-muted)', fontSize: '0.88rem' }}>
-          Signing the Master Services Agreement and the Data Processing Agreement is part of
-          onboarding before support goes live.
+          {hasDrafts ? `${signedCount} of ${REQUIRED_AGREEMENT_KEYS.length} reference documents acknowledged. Acknowledging a draft does not activate an account, execute an agreement or make remote support ready.` : 'Kocre verifies finalized agreements as part of support setup. Agreement status is separate from account activation and computer access.'}
         </div>
       </div>
 
@@ -166,6 +166,7 @@ export default function PortalAgreementsPage() {
         {REQUIRED_AGREEMENT_KEYS.map((key) => {
           const doc = AGREEMENT_DOCUMENTS[key]
           const sig = signatureFor(key)
+          const draft = isDraftVersion(doc.version)
           return (
             <div
               key={key}
@@ -195,18 +196,18 @@ export default function PortalAgreementsPage() {
                 <span
                   className="ticket-platform"
                   style={{
-                    background: sig ? '#dcfce7' : '#fef3c7',
-                    color: sig ? '#067647' : '#92400e',
+                    background: sig && !draft ? '#dcfce7' : '#fef3c7',
+                    color: sig && !draft ? '#067647' : '#92400e',
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {sig ? 'Signed' : 'Not signed'}
+                  {draft ? sig ? 'Draft acknowledged' : 'Draft for review' : sig ? 'Signed' : 'Not signed'}
                 </span>
               </div>
 
               {sig ? (
                 <div style={{ color: 'var(--ink-muted)', fontSize: '0.85rem' }}>
-                  Signed by <strong>{sig.signer_name}</strong> on {formatWhen(sig.signed_at)}
+                  {draft ? 'Draft acknowledged' : 'Signed'} by <strong>{sig.signer_name}</strong> on {formatWhen(sig.signed_at)}
                   {sig.ip_address ? ` · IP ${sig.ip_address}` : ''}
                 </div>
               ) : null}
@@ -217,7 +218,7 @@ export default function PortalAgreementsPage() {
                   className="action-card"
                   style={{ display: 'inline-flex', width: 'auto', padding: '8px 14px', cursor: 'pointer' }}
                 >
-                  {sig ? 'View agreement' : 'Review & sign'}
+                  {draft ? sig ? 'View draft' : 'Review draft' : sig ? 'View agreement' : 'Review & sign'}
                 </button>
               </div>
             </div>
@@ -292,7 +293,7 @@ export default function PortalAgreementsPage() {
             <div style={{ padding: '18px 24px', borderTop: '1px solid var(--border)', background: '#fafaf8' }}>
               {signatureFor(activeKey) ? (
                 <div style={{ color: '#067647', fontSize: '0.88rem', fontWeight: 500 }}>
-                  Signed by {signatureFor(activeKey).signer_name} on{' '}
+                  {isDraftVersion(activeDoc.version) ? 'Draft acknowledged' : 'Signed'} by {signatureFor(activeKey).signer_name} on{' '}
                   {formatWhen(signatureFor(activeKey).signed_at)}.
                 </div>
               ) : !canSign ? (
@@ -303,7 +304,7 @@ export default function PortalAgreementsPage() {
                 <div style={{ display: 'grid', gap: 12 }}>
                   <label style={{ display: 'grid', gap: 6 }}>
                     <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink)' }}>
-                      Type your full legal name to sign
+                      {isDraftVersion(activeDoc.version) ? 'Your full name for this draft acknowledgement' : 'Type your full legal name to sign'}
                     </span>
                     <input
                       value={typedName}
@@ -327,8 +328,9 @@ export default function PortalAgreementsPage() {
                       style={{ marginTop: 3 }}
                     />
                     <span>
-                      I have read and agree, on behalf of my organization, to be bound by the{' '}
-                      {activeDoc.title} (version {activeDoc.version}).
+                      {isDraftVersion(activeDoc.version)
+                        ? `I have reviewed ${activeDoc.title} (version ${activeDoc.version}) as a draft reference. This acknowledgement is not an executed service agreement.`
+                        : `I have read and agree, on behalf of my organization, to be bound by ${activeDoc.title} (version ${activeDoc.version}).`}
                     </span>
                   </label>
 
@@ -363,7 +365,7 @@ export default function PortalAgreementsPage() {
                         cursor: submitting || !agreed || typedName.trim().length < 2 ? 'not-allowed' : 'pointer',
                       }}
                     >
-                      {submitting ? 'Recording…' : 'Sign & accept'}
+                      {submitting ? 'Recording…' : isDraftVersion(activeDoc.version) ? 'Record draft acknowledgement' : 'Sign & accept'}
                     </button>
                   </div>
                 </div>

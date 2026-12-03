@@ -17,6 +17,7 @@ export default function SignupPage() {
   const [password, setPassword] = useState('')
   const [companyName, setCompanyName] = useState('')
   const [forBusiness, setForBusiness] = useState(false)
+  const [desiredGoals, setDesiredGoals] = useState('')
   const [selection, setSelection] = useState(null)
   const [assessmentId, setAssessmentId] = useState(null)
   const [sessionUser, setSessionUser] = useState(null)
@@ -77,6 +78,7 @@ export default function SignupPage() {
         setCompanyName(context.companyName)
         setForBusiness(context.accountType === 'business' || Boolean(context.companyName) || ['remote', 'managed', 'secure', 'custom'].includes(context.serviceSelection?.service))
         setSelection(context.serviceSelection)
+        setDesiredGoals(context.desiredGoals)
         setAssessmentId(context.assessmentId)
         setSessionUser(user || null)
         let profile = null
@@ -85,6 +87,11 @@ export default function SignupPage() {
           if (result.error) throw new Error('Could not load your account. Please refresh and try again.')
           profile = result.data
           if (cancelled) return
+          if (['admin', 'super_admin'].includes(profile?.role)) {
+            setInitializing(false)
+            router.replace('/admin/dashboard')
+            return
+          }
           setExistingWorkspace(Boolean(profile?.organization_id))
           if (profile?.organization_id && profile.full_name) setFullName(profile.full_name)
           if (profile?.organization_id && !querySelection) {
@@ -92,15 +99,16 @@ export default function SignupPage() {
             // for an already-provisioned workspace. Only an explicit current
             // service URL may populate the existing-client request form.
             setSelection(null)
-            setServiceRevision(null)
-          } else if (profile?.organization_id && querySelection) {
-            const serviceResponse = await fetch('/api/services/selection', { cache: 'no-store' })
+          }
+          if (profile?.organization_id) {
+            const serviceResponse = await fetch('/api/client-activation', { cache: 'no-store' })
             const serviceState = await serviceResponse.json().catch(() => ({}))
-            if (!serviceResponse.ok || typeof serviceState.revision !== 'string') {
+            if (!serviceResponse.ok || typeof serviceState.requestRevision !== 'string') {
               throw new Error(serviceState.error || 'Could not load the latest service request. Please refresh and try again.')
             }
             if (cancelled) return
-            setServiceRevision(serviceState.revision)
+            setServiceRevision(serviceState.requestRevision)
+            setDesiredGoals(serviceState.desiredGoals || '')
           } else {
             setServiceRevision(null)
           }
@@ -109,7 +117,8 @@ export default function SignupPage() {
         // Confirmation and incomplete-account login resume the original
         // request. An existing client's new selection always needs a submit.
         if (user && params.get('resume') === '1' && !resumed.current &&
-            (!profile?.organization_id || !querySelection) && (context.fullName || profile?.organization_id)) {
+            (!profile?.organization_id || !querySelection) &&
+            (profile?.organization_id || (context.fullName && context.desiredGoals.length >= 10))) {
           resumed.current = true
           await finishAccount(profile?.organization_id ? {} : context)
         }
@@ -131,18 +140,19 @@ export default function SignupPage() {
   async function handleSignup(event) {
     event.preventDefault()
     if (!existingWorkspace && !fullName.trim()) { setError('Enter your name.'); return }
+    if (!existingWorkspace && desiredGoals.trim().length < 10) { setError('Tell us what you would like to achieve in at least 10 characters.'); return }
     setLoading(true)
     setError(null)
     const context = normalizeSignupContext({
       fullName, companyName: forBusiness ? companyName : '',
-      accountType: forBusiness ? 'business' : 'personal', serviceSelection: selection, assessmentId,
+      accountType: forBusiness ? 'business' : 'personal', serviceSelection: selection, assessmentId, desiredGoals,
     })
-    if (existingWorkspace && selection?.service && !serviceRevision) {
+    if (existingWorkspace && !serviceRevision) {
       setError('Reload this page to get the latest service request before saving.')
       setLoading(false)
       return
     }
-    const completionPayload = existingWorkspace && selection?.service
+    const completionPayload = existingWorkspace
       ? { ...context, expectedRevision: serviceRevision }
       : context
     try {
@@ -182,7 +192,7 @@ export default function SignupPage() {
         <div className="auth-success-icon" aria-hidden="true">✓</div>
         <h1>Check your email</h1>
         <p>If this address needs confirmation, you will receive a link at <strong>{email.trim()}</strong>.</p>
-        <p style={{ marginTop: 16 }}>Confirm your email to finish your free account and review your services. Your selection is saved with your signup request.</p>
+        <p style={{ marginTop: 16 }}>Confirm your email to finish your free account. Your goals and any service selection are saved with your signup request so Kocre can prepare an offer.</p>
         <p style={{ marginTop: 12 }}>Already registered, or opened the link on another device? Sign in to continue.</p>
       </div>
       <div className="auth-footer"><Link href={loginHref}>Continue to sign in →</Link></div>
@@ -204,7 +214,7 @@ export default function SignupPage() {
           <span>Kocre IT Services</span>
         </Link>
         <h1>{existingWorkspace ? 'Review your service request' : sessionUser ? 'Finish your account' : 'Create your free account'}</h1>
-        <p>{existingWorkspace ? 'Save your interest for review in your existing workspace.' : 'Create your account, review your request, and see exactly what happens next.'}</p>
+        <p>{existingWorkspace ? 'Update the goals and service needs for your existing workspace.' : 'Tell us what you want to achieve. Kocre will review your needs and prepare a written offer for you to accept.'}</p>
       </div>
 
       {chosen && <section aria-label="Selected service" style={{ padding: 16, marginBottom: 20, border: '1px solid var(--border)', borderRadius: 12, background: '#f3faf8', lineHeight: 1.6 }}>
@@ -219,27 +229,32 @@ export default function SignupPage() {
         {error && <div className="auth-error" role="alert">{error}</div>}
         <div className="form-group">
           <label htmlFor="fullName">Full name</label>
-          <input id="fullName" type="text" autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} maxLength={120} required={!existingWorkspace} readOnly={existingWorkspace} disabled={initializing} />
+          <input id="fullName" type="text" autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} maxLength={120} required={!existingWorkspace} readOnly={existingWorkspace} disabled={initializing || loading} />
         </div>
         <div className="form-group">
           <label htmlFor="email">Email</label>
-          <input id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required disabled={Boolean(sessionUser) || initializing} />
+          <input id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required disabled={Boolean(sessionUser) || initializing || loading} />
         </div>
         {!sessionUser && <div className="form-group">
           <label htmlFor="password">Password</label>
-          <input id="password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} placeholder="At least 8 characters" required disabled={initializing} />
+          <input id="password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} placeholder="At least 8 characters" required disabled={initializing || loading} />
         </div>}
         {!existingWorkspace && <>
           <label htmlFor="forBusiness" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '0.9rem', cursor: 'pointer' }}>
-            <input id="forBusiness" type="checkbox" checked={forBusiness} onChange={(event) => setForBusiness(event.target.checked)} style={{ width: 'auto' }} disabled={initializing} />
+            <input id="forBusiness" type="checkbox" checked={forBusiness} onChange={(event) => setForBusiness(event.target.checked)} style={{ width: 'auto' }} disabled={initializing || loading} />
             I am requesting support for a business
           </label>
           {forBusiness && <div className="form-group">
             <label htmlFor="companyName">Company name (optional)</label>
-            <input id="companyName" type="text" autoComplete="organization" value={companyName} onChange={(event) => setCompanyName(event.target.value)} maxLength={160} />
+            <input id="companyName" type="text" autoComplete="organization" value={companyName} onChange={(event) => setCompanyName(event.target.value)} maxLength={160} disabled={initializing || loading} />
           </div>}
         </>}
-        <p style={{ fontSize: '0.84rem', lineHeight: 1.6, color: 'var(--ink-muted)', margin: 0 }}>Creating an account is free. Team members can suggest service needs; accepted scope and charges require Kocre review and an authorized agreement.</p>
+        <div className="form-group">
+          <label htmlFor="desiredGoals">What would you like to achieve?</label>
+          <textarea id="desiredGoals" value={desiredGoals} onChange={(event) => setDesiredGoals(event.target.value)} rows={4} minLength={existingWorkspace ? undefined : 10} maxLength={2000} required={!existingWorkspace} disabled={initializing || loading} aria-describedby="desiredGoalsHelp" placeholder="For example: set up remote support for two laptops, resolve recurring email issues, or plan a safer backup process." style={{ width: '100%', minWidth: 0, resize: 'vertical', padding: '12px 14px', border: '1px solid var(--border)', borderRadius: 8, font: 'inherit', lineHeight: 1.6 }} />
+          <span id="desiredGoalsHelp" style={{ fontSize: '.82rem', lineHeight: 1.6, color: 'var(--ink-muted)' }}>Describe the outcome, the people or computers involved, and anything that is not working. You can start with your goals before choosing a service. {desiredGoals.length}/2,000 characters.</span>
+        </div>
+        <p style={{ fontSize: '0.84rem', lineHeight: 1.6, color: 'var(--ink-muted)', margin: 0 }}>Creating a profile is free. Kocre reviews your goals and publishes the scope, price and terms. Accepting a new offer activates your account; billing and computer setup remain separate steps.</p>
         <button type="submit" className="auth-submit" disabled={loading || initializing}>
           {initializing ? 'Loading...' : loading ? 'Finishing setup...' : existingWorkspace ? 'Save service request' : sessionUser ? 'Continue to portal' : 'Create account'}
         </button>

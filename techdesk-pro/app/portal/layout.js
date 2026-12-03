@@ -28,7 +28,7 @@ const ACTIVE_NAV = [
   { label: 'Contacts', href: '/portal/contacts', icon: '👥' },
   { label: 'Access', href: '/portal/access', icon: '🔐' },
   { label: 'Launch Pack', href: '/portal/launch', icon: '🚀' },
-  { label: 'Agreements', href: '/portal/agreements', icon: '✍️' },
+  { label: 'Agreement Library', href: '/portal/agreements', icon: '✍️' },
   { label: 'Billing', href: '/portal/billing', icon: '💳' },
   { label: 'Settings', href: '/portal/settings', icon: '⚙️' },
 ]
@@ -48,7 +48,7 @@ const BREADCRUMB_LABELS = {
   contacts: 'Contacts',
   access: 'Access',
   launch: 'Launch Pack',
-  agreements: 'Agreements',
+  agreements: 'Agreement Library',
   billing: 'Billing',
   settings: 'Settings',
   new: 'New Request',
@@ -75,7 +75,7 @@ function buildNav(org) {
       { label: 'Services', href: '/portal/services', icon: '🧩' },
       { label: 'Offer & Activation', href: '/portal/activation', icon: '✅' },
       { label: 'Getting Started', href: '/portal/onboarding', icon: '🧭' },
-      { label: 'Agreements', href: '/portal/agreements', icon: '✍️' },
+      { label: 'Agreement Library', href: '/portal/agreements', icon: '✍️' },
       { label: 'Contacts', href: '/portal/contacts', icon: '👥' },
       { label: 'Access', href: '/portal/access', icon: '🔐' },
       { label: 'Documents', href: '/portal/documents', icon: '📄' },
@@ -98,7 +98,11 @@ function buildNav(org) {
     ]
   }
 
-  return ACTIVE_NAV
+  return org?.support_ready === true ? ACTIVE_NAV : [
+    ...ACTIVE_NAV.slice(0, 6),
+    { label: 'Support Setup', href: '/portal/onboarding', icon: '🧭' },
+    ...ACTIVE_NAV.slice(6),
+  ]
 }
 
 function formatLabel(value) {
@@ -114,7 +118,7 @@ function breadcrumbLabel(segment) {
 function customerLifecycleLabel(status, hasServiceRequest = false) {
   if (status === 'lead') return hasServiceRequest ? 'Request under review' : 'Account created'
   if (status === 'onboarding') return 'Getting set up'
-  if (status === 'active') return 'Support active'
+  if (status === 'active') return 'Account active'
   if (status === 'paused') return 'Support paused'
   if (status === 'former') return 'Past service'
   return 'Account created'
@@ -175,7 +179,7 @@ export default function PortalLayout({ children }) {
   }, [router])
 
   const navItems = useMemo(() => buildNav(org), [org])
-  const hasServiceRequest = Boolean(org?.discovery_profile?.service_selection)
+  const hasServiceRequest = Boolean(org?.discovery_profile?.service_selection || org?.discovery_profile?.desired_goals)
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
@@ -242,16 +246,17 @@ export default function PortalLayout({ children }) {
             {org.client_status === 'lead' ? (
               <div style={{ marginTop: 8 }}>
                 <span style={{ fontSize: '0.7rem', padding: '3px 8px', borderRadius: 100, background: '#eef4ff', color: '#3538cd', fontWeight: 600 }}>
-                  {hasServiceRequest ? 'Kocre review in progress' : 'Choose a service'}
+                  {hasServiceRequest ? 'Kocre review in progress' : 'Describe your goals'}
                 </span>
               </div>
-            ) : org.client_status === 'onboarding' ? (
+            ) : org.client_status === 'onboarding' || (org.client_status === 'active' && org.support_ready !== true) ? (
               <div style={{ marginTop: 8 }}>
                 <span style={{ fontSize: '0.7rem', padding: '3px 8px', borderRadius: 100, background: '#ecfdf3', color: '#067647', fontWeight: 600 }}>
-                  Setup in progress
+                  Remote support setup pending
                 </span>
               </div>
-            ) : null}
+            ) : org.client_status === 'active' && org.support_ready === true ? <div style={{ marginTop: 8, fontSize: '.72rem', color: '#067647' }}>Support setup verified</div> : null}
+            {org.is_internal_test === true && <div style={{ marginTop: 8, fontSize: '.72rem', color: '#92400e', background: '#fffbeb', padding: '6px 8px', borderRadius: 8 }}>Internal test — no billing</div>}
           </div>
         )}
 

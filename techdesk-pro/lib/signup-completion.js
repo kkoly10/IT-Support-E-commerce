@@ -80,7 +80,7 @@ export async function completeVerifiedSignup({ service, user, payload = {}, now 
   let profile = checked(await service.from('profiles')
     .select('id, organization_id, role, full_name, is_primary_contact').eq('id', user.id).maybeSingle(),
   'Could not check your account. Please retry.')
-  if (profile?.role === 'admin') return { success: true, organizationId: profile.organization_id, next: '/admin/dashboard' }
+  if (['admin', 'super_admin'].includes(profile?.role)) return { success: true, organizationId: profile.organization_id, next: '/admin/dashboard' }
   if (!profile?.organization_id && !context.fullName) throw new SignupError('Enter your name to finish setting up your account.', 400)
 
   const creatingWorkspace = !profile?.organization_id
@@ -98,6 +98,10 @@ export async function completeVerifiedSignup({ service, user, payload = {}, now 
       needs_human_review: true, agreement_status: 'none', payment_status: 'none', onboarding_status: 'not_started',
       discovery_profile: {
         account_type: context.accountType, company_name: context.companyName || null,
+        ...(context.desiredGoals ? {
+          desired_goals: context.desiredGoals, desired_goals_source: 'signup',
+          desired_goals_updated_at: now, desired_goals_updated_by: user.id,
+        } : {}),
         ...(serviceSelection ? { service_selection: serviceSelection } : {}),
       },
     }, { onConflict: 'id', ignoreDuplicates: true }), 'Could not create your workspace. Please retry.')
@@ -130,19 +134,25 @@ export async function completeVerifiedSignup({ service, user, payload = {}, now 
     // replays a request or changes an accepted plan on a later sign-in.
   }
 
-  // A retry may explicitly change the selection after the first organization
-  // insert succeeded but profile creation failed. Apply it to this same draft
-  // workspace, using CAS, without touching accepted plan or lifecycle fields.
-  if (Object.hasOwn(payload, 'serviceSelection') && context.serviceSelection) {
+  // Goals and suggested services are editable discovery, never commercial
+  // authority. Metadata may initialize a new workspace, but only an explicit
+  // revision-bound submission may change an existing workspace's request.
+  const hasSelection = Object.hasOwn(payload, 'serviceSelection') && Boolean(context.serviceSelection)
+  const hasGoals = Object.hasOwn(payload, 'desiredGoals')
+  if (hasSelection || hasGoals) {
     if (!mayRequestServices(profile, user, org.id)) throw new SignupError('Only verified members of this workspace can suggest service needs.', 403)
     const previousSelection = org.discovery_profile?.service_selection || {}
-    const requestedEstimate = calculateEstimate(context.serviceSelection)
-    const replayingIncompleteSignup =
-      !creatingWorkspace &&
-      org.id === signupRecordId('organization', user.id) &&
+    const requestedEstimate = hasSelection ? calculateEstimate(context.serviceSelection) : null
+    const sameSelection = !hasSelection || (
       previousSelection.source === 'signup' &&
       previousSelection.service === requestedEstimate.service &&
       previousSelection.users === requestedEstimate.users
+    )
+    const sameGoals = !hasGoals || context.desiredGoals === (org.discovery_profile?.desired_goals || '')
+    const replayingIncompleteSignup =
+      !creatingWorkspace &&
+      org.id === signupRecordId('organization', user.id) &&
+      sameSelection && sameGoals
 
     if (!creatingWorkspace && !replayingIncompleteSignup) {
       if (typeof payload.expectedRevision !== 'string' || !/^[a-f0-9]{64}$/.test(payload.expectedRevision)) {
@@ -153,7 +163,7 @@ export async function completeVerifiedSignup({ service, user, payload = {}, now 
       }
     }
 
-    if (!replayingIncompleteSignup) {
+    if (!replayingIncompleteSignup && (!sameSelection || !sameGoals)) {
       const preservedContext = {
         ...(Array.isArray(previousSelection.systems) ? { systems: previousSelection.systems } : {}),
         ...(Array.isArray(previousSelection.projects) ? { projects: previousSelection.projects } : {}),
@@ -163,10 +173,14 @@ export async function completeVerifiedSignup({ service, user, payload = {}, now 
         organizationId: org.id, previous: org.discovery_profile, markReview: true,
         next: {
           ...(org.discovery_profile || {}),
-          service_selection: {
+          ...(hasSelection ? { service_selection: {
             ...requestedEstimate, ...preservedContext,
             requestedAt: now, source: 'signup', status: 'requested', requestedBy: user.id,
-          },
+          } } : {}),
+          ...(hasGoals ? {
+            desired_goals: context.desiredGoals, desired_goals_source: 'signup',
+            desired_goals_updated_at: now, desired_goals_updated_by: user.id,
+          } : {}),
         },
       })
     }
