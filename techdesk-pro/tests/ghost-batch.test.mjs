@@ -47,7 +47,7 @@ async function fixture({ status = 'open', role = 'admin', authError, draft = kno
       return { data: structuredClone(old.response), error: null }
     }
     const current = [...snapshots.values()].find((value) => value.conversation.id === args.p_payload.conversationId)
-    if (!current || current.conversation.revision !== args.p_payload.expectedRevision) return { data: null, error: { code: '40001', message: 'support_revision_conflict' } }
+    if (!current || current.conversation.revision !== args.p_payload.expectedRevision) return { data: null, error: { code: 'PT409', message: 'support_revision_conflict' } }
     effects.push(structuredClone(args))
     current.ticket.status = args.p_payload.status
     current.conversation.control_mode = 'human'

@@ -106,13 +106,25 @@ try {
       await writeFile(fixturePath, JSON.stringify(fixture, null, 2) + '\n', { mode: 0o600 })
       const foreign = await page.request.get(base + '/api/client-activation?organizationId=fae678eb-7ba1-4fd1-b8a0-bcb60df23c5c')
       assert.equal(foreign.status(), 403)
-      const changedTerms = await page.request.post(base + '/api/client-activation', { headers: { origin: base }, data: {
+      const conflictStarted = Date.now()
+      const changedTerms = await page.request.post(base + '/api/client-activation', { timeout: 10000, headers: { origin: base }, data: {
         action: 'accept', orderId: order.id, expectedRevision: order.revision, requestId: randomUUID(),
         acceptedName: 'Kocre Activation QA', acknowledged: true, termsVersion: order.terms_version, termsHash: '0'.repeat(64), offerHash: order.offer_hash,
       } })
-      assert.ok([400, 409].includes(changedTerms.status()), 'Changed terms must not be accepted.')
+      assert.equal(changedTerms.status(), 409, 'Changed terms must be a terminal conflict, not a transient database retry.')
+      assert.equal((await changedTerms.json()).code, 'activation_terms_changed')
+      const termsConflictMs = Date.now() - conflictStarted
+      const revisionStarted = Date.now()
+      const staleRevision = await page.request.post(base + '/api/client-activation', { timeout: 10000, headers: { origin: base }, data: {
+        action: 'accept', orderId: order.id, expectedRevision: order.revision + 1, requestId: randomUUID(),
+        acceptedName: 'Kocre Activation QA', acknowledged: true, termsVersion: order.terms_version,
+        termsHash: order.terms_hash, offerHash: order.offer_hash,
+      } })
+      assert.equal(staleRevision.status(), 409)
+      assert.equal((await staleRevision.json()).code, 'activation_revision_conflict')
+      const revisionConflictMs = Date.now() - revisionStarted
       assert.equal((await snapshot()).orders.find(item => item.id === order.id).status, 'offered')
-      pass('hosted customer cannot read another organization or accept a different terms hash')
+      pass('hosted customer cannot read another organization; wrong terms and stale revisions fail promptly without acceptance', { termsConflictMs, revisionConflictMs })
 
       let dropped = false
       await page.route('**/api/client-activation', async route => {
@@ -121,6 +133,8 @@ try {
         const payload = request.postDataJSON()
         if (payload.action !== 'accept') return route.continue()
         deliveries.push(payload)
+        fixture.lastAcceptanceRequest = payload
+        await writeFile(fixturePath, JSON.stringify(fixture, null, 2) + '\n', { mode: 0o600 })
         if (!dropped) {
           const response = await route.fetch()
           assert.equal(response.status(), 200)

@@ -56,6 +56,36 @@ test('a stale lease cannot publish or resubmit its work', async () => {
   assert.equal(result.outcome, 'control_changed'); assert.equal(f.finishes.length, 0); assert.equal(f.promotions.length, 0)
 })
 
+test('terminal PT409 support conflicts preserve the former stop behavior without publishing or scheduling another effect', async () => {
+  const messages = ['support_revision_conflict', 'support_human_owned', 'support_stale_lease',
+    'support_target_immutable', 'support_request_incomplete', 'support_operation_terminal',
+    'support_operation_already_dispatched', 'support_uncertain_effect_requires_reconciliation',
+    'support_reconciliation_terminal_conflict']
+  for (const message of messages) {
+    const f = fixture()
+    f.store.checkpoint = async () => { throw Object.assign(new Error(message), { code: 'PT409' }) }
+    const result = await run(f, { decide: async () => assert.fail('state conflict must not spend another intent call'),
+      execute: async () => assert.fail('state conflict must not dispatch another device effect') })
+    assert.equal(result.outcome, 'control_changed', message)
+    assert.equal(f.finishes.length, 0, message)
+    assert.equal(f.promotions.length, 0, message)
+  }
+})
+
+test('real engine serialization failures retain existing behavior while unrelated PT409 errors are not treated as authority changes', async () => {
+  const engine = fixture()
+  engine.store.checkpoint = async () => { throw Object.assign(new Error('could not serialize access due to concurrent update'), { code: '40001' }) }
+  assert.equal((await run(engine)).outcome, 'control_changed')
+  assert.equal(engine.finishes.length, 0)
+  for (const message of ['unrelated_provider_failure', 'support_operation_terminal extra-private-text']) {
+    const unknown = fixture()
+    unknown.store.checkpoint = async () => { throw Object.assign(new Error(message), { code: 'PT409' }) }
+    assert.equal((await run(unknown)).outcome, 'retry_scheduled')
+    assert.equal(unknown.finishes.length, 1)
+    assert.doesNotMatch(JSON.stringify(unknown.finishes), /extra-private-text|unrelated_provider_failure/)
+  }
+})
+
 test('human request hands off saved work without any endpoint call', async () => {
   const f = fixture(); f.decision.intent = 'request_human'
   await run(f, { execute: async () => assert.fail('handoff cannot execute') })

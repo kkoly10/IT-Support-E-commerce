@@ -4,9 +4,10 @@ import { executeRunbook } from '../technician/execution.js'
 import { eligibleBindings } from './context.js'
 import { decideSupportTurn, explicitCustomerConfirmation, explicitFailureReport, validateDecision } from './decision.js'
 import { createJobStore } from './job-store.js'
+import { isSupportBusinessConflict } from './contracts.js'
 
 const handoffText = 'This request is now in the Kocre human support queue. Automatic work will not start another action. Any action already in progress still needs its result checked.'
-const isLostLease = (error) => error?.code === '40001' || /support_(?:lease|fence|control)|stale_lease/i.test(error?.message || '')
+const isLostLease = (error) => error?.code === '40001' || isSupportBusinessConflict(error) || /support_(?:lease|fence|control)|stale_lease/i.test(error?.message || '')
 
 function chooseBinding(context, decision, now) {
   const allowed = eligibleBindings(context, now).filter((binding) => binding.approved_runbooks.includes(decision.runbookId))

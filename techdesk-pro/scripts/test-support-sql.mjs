@@ -11,6 +11,10 @@ import { createServer } from 'node:net'
 if (!process.env.SUPPORT_PG_RUNTIME) throw new Error('Set SUPPORT_PG_RUNTIME to the isolated pinned embedded-postgres runtime directory. No remote DB URL is accepted.')
 const { default: EmbeddedPostgres } = await import(pathToFileURL(join(resolve(process.env.SUPPORT_PG_RUNTIME), 'node_modules/embedded-postgres/dist/index.js')))
 const root = fileURLToPath(new URL('..', import.meta.url))
+// Default to the deployed migration stack. The explicit historical mode keeps
+// the original pre-reconciliation reproduction available without editing it.
+const historicalSchema = process.argv.includes('--historical-schema')
+const businessConflictCode = historicalSchema ? '40001' : 'PT409'
 const dataDir = await mkdtemp(join(tmpdir(), 'kocre-support-sql-'))
 const listener = createServer()
 await new Promise((done) => listener.listen(0, '127.0.0.1', done))
@@ -71,8 +75,14 @@ try {
   await owner.query("insert into devices(id,organization_id,name) values($1,$2,'Fixture A device'),($3,$4,'Fixture B device')",[ids.deviceA,ids.orgA,ids.deviceB,ids.orgB])
   await owner.query("insert into tickets(id,organization_id,created_by,title,description,category) values($1,$2,$3,'Legacy fixture','Legacy issue description','helpdesk')",[ids.legacy,ids.orgA,ids.alice])
   await owner.query("insert into ticket_messages(id,ticket_id,sender_id,sender_type,body,is_internal_note) values($1,$2,$3,'client','Original public history',false),($4,$2,$5,'agent','Private internal evidence',true)",[ids.legacyPublic,ids.legacy,ids.alice,ids.legacyInternal,ids.admin])
-  await test('observed baseline and new migration apply as one real PostgreSQL transaction', async () => {
+  await test('observed baseline and selected migration stack apply to real PostgreSQL', async () => {
     await owner.query(await readFile(join(root,'supabase/migrations/20261202230516_support_technician_loop.sql'),'utf8'))
+    if (!historicalSchema) for (const file of [
+      '20261203003751_support_operation_reconciliation.sql',
+      '20261203043755_customer_computer_enrollment.sql',
+      '20261203053854_acceptance_driven_customer_activation.sql',
+      '20261203062353_activation_business_conflict_errors.sql',
+    ]) await owner.query(await readFile(join(root, 'supabase/migrations', file), 'utf8'))
     assert.equal((await owner.query("select count(*)::int n from pg_tables where schemaname='public' and tablename in ('support_conversations','support_requests','technician_jobs','technician_operations','support_device_bindings')")).rows[0].n,5)
   })
   await test('browser roles cannot invoke privileged RPCs or mutate server-owned tables', async () => {
@@ -134,8 +144,8 @@ try {
     await owner.query("update technician_jobs set lease_expires_at=clock_timestamp()-interval '1 second' where id=$1",[old.id])
     const fresh=(await claim(first.conversation.id,'worker-new')).job
     assert.equal(fresh.id,old.id); assert.ok(Number(fresh.lease_fence)>Number(old.lease_fence))
-    await denied(finish(old,{p_public_message:'Stale publication'}),'40001')
-    await denied(rpc('support_checkpoint_job',{...fence(old),p_phase:'stale',p_checkpoint:{}}),'40001')
+    await denied(finish(old,{p_public_message:'Stale publication'}),businessConflictCode)
+    await denied(rpc('support_checkpoint_job',{...fence(old),p_phase:'stale',p_checkpoint:{}}),businessConflictCode)
     await finish(fresh,{p_result:{publicSender:'system'},p_public_message:'Current worker receipt.'})
   })
   await test('enqueue failure rolls back the complete intake, including request acknowledgment', async () => {
@@ -171,7 +181,7 @@ try {
     assert.equal(publicReply.conversation.control_mode,'human')
     const t=(await owner.query('select assigned_to,status from tickets where id=$1',[publicReply.ticket.id])).rows[0]
     assert.equal(t.assigned_to,ids.admin); assert.equal(t.status,'in_progress')
-    await denied(finish(running,{p_public_message:'Late AI reply'}),'40001')
+    await denied(finish(running,{p_public_message:'Late AI reply'}),businessConflictCode)
     const visible=await as('authenticated',ids.alice,'select body from ticket_messages where conversation_id=$1',[supervised.conversation.id])
     assert.ok(!visible.rows.some(r=>r.body==='Private technician observation'))
     await denied(action(publicReply,'return_to_ai'),'42501')
@@ -183,7 +193,7 @@ try {
     await as('authenticated',ids.admin,"update tickets set status='waiting_vendor' where id=$1",[supervised.ticket.id])
     const current=(await owner.query('select control_mode from support_conversations where id=$1',[supervised.conversation.id])).rows[0]
     assert.equal(current.control_mode,'human')
-    await denied(finish(running),'40001')
+    await denied(finish(running),businessConflictCode)
   })
   await test('unverified resolution and system SLA inflation are rejected', async () => {
     const snapshot=await message({requestedAction:'request_support'})
@@ -210,7 +220,9 @@ try {
   const restoreConfig={path:'/fixture/managed.conf',expectedContent:restoreContent,expectedSha256:createHash('sha256').update(restoreContent).digest('hex'),expectedBytes:Buffer.byteLength(restoreContent)}
   let binding
   await test('operator execution authority is private, verified, immutable and separate from editable flags', async () => {
-    await as('authenticated',ids.alice,'update devices set unattended_access_approved=true,is_attended_only=false where id=$1',[ids.deviceA])
+    const spoof = as('authenticated',ids.alice,'update devices set unattended_access_approved=true,is_attended_only=false where id=$1',[ids.deviceA])
+    if (historicalSchema) await spoof
+    else await denied(spoof, '42501')
     assert.equal((await owner.query('select count(*)::int n from support_device_bindings')).rows[0].n,0)
     const result=await owner.query("insert into support_device_bindings(organization_id,device_id,pc_device_id,approved_runbooks,runbook_config,scope_kind,scope_evidence,approved_by,expires_at) values($1,$2,'sql-fixture-pc',array['health_diagnostics','managed_file_restore'],$3,'operator','Explicit local qualification fixture scope',$4,clock_timestamp()+interval '1 hour') returning *",[ids.orgA,ids.deviceA,{managed_file_restore:restoreConfig},ids.admin])
     binding=result.rows[0]
@@ -234,7 +246,7 @@ try {
     assert.equal(repeat.created,false)
     await recordOp(executionJob,operation,'dispatched')
     await recordOp(executionJob,operation,'unknown')
-    await denied(recordOp(executionJob,operation,'failed'),'40001')
+    await denied(recordOp(executionJob,operation,'failed'),businessConflictCode)
   })
   await test('an uncertain mutation holds a target lock across jobs and worker restarts', async () => {
     const another=await message({requestedAction:'request_support',deviceId:ids.deviceA})
@@ -246,7 +258,7 @@ try {
     await owner.query("update technician_jobs set lease_expires_at=clock_timestamp()-interval '1 second' where id=$1",[executionJob.id])
     const old=executionJob
     executionJob=(await claim(executionSnapshot.conversation.id,'recovery-worker')).job
-    await denied(recordOp(old,operation,'completed'),'40001')
+    await denied(recordOp(old,operation,'completed'),businessConflictCode)
     const resumed=await beginOp(executionJob)
     assert.equal(resumed.operation.pc_request_id,operation.pc_request_id)
     assert.equal(resumed.operation.state,'unknown')
@@ -271,7 +283,7 @@ try {
     await recordOp(job,reserved,'dispatched')
     const changed=await message({conversationId:initial.conversation.id,deviceId:device2,message:'Use this other managed device.'})
     assert.equal(changed.conversation.selected_device_id,device2)
-    await denied(rpc('support_assert_execution',{...fence(job),p_binding_id:binding.id,p_runbook_id:'managed_file_restore'}),'40001')
+    await denied(rpc('support_assert_execution',{...fence(job),p_binding_id:binding.id,p_runbook_id:'managed_file_restore'}),businessConflictCode)
     assert.equal((await owner.query('select state from technician_operations where id=$1',[reserved.id])).rows[0].state,'dispatched')
   })
   await test('explicitly clearing the device selection fences its old pinned worker', async () => {
@@ -279,7 +291,7 @@ try {
     let job=(await claim(snapshot.conversation.id)).job; job=await pin(job)
     const cleared=await message({conversationId:snapshot.conversation.id,message:'Clear this target.',deviceId:null})
     assert.equal(cleared.conversation.selected_device_id,null)
-    await denied(rpc('support_assert_execution',{...fence(job),p_binding_id:binding.id,p_runbook_id:'health_diagnostics'}),'40001')
+    await denied(rpc('support_assert_execution',{...fence(job),p_binding_id:binding.id,p_runbook_id:'health_diagnostics'}),businessConflictCode)
     const next=(await claim(snapshot.conversation.id)).job
     assert.equal(next.device_id,null)
     await finish(next)
@@ -331,7 +343,8 @@ try {
     await denied(rpc('support_enqueue_ticket',args,'authenticated',ids.alice),'42501')
   })
 
-  // Reproduce recovery across cancellation using the original migration first.
+  // Historical mode reproduces the original missing-reconciler condition;
+  // current mode qualifies the same cancellation/uncertain-effect protections.
   // Every row below belongs to this disposable cluster; no application URL or
   // provider credential is read and no native computer operation is submitted.
   async function reconciliationFixture({ state='unknown', cancel=true, org=ids.orgA, actor=ids.alice, sameConversation=true } = {}) {
@@ -360,18 +373,19 @@ try {
     result:{path:restoreConfig.path,bytes:restoreConfig.expectedBytes,atomic:true,overwritten:true}});
   const readOperation=async f=>(await owner.query('select * from technician_operations where id=$1',[f.op.id])).rows[0];
   let recoveryFixture;
-  await test('pre-fix reproduction: takeover cancels the only job allowed to reconcile its uncertain target lock',async()=>{
+  await test(historicalSchema ? 'pre-fix reproduction: takeover cancels the only job allowed to reconcile its uncertain target lock' : 'current schema preserves uncertain target locks and fences the cancelled source job',async()=>{
     recoveryFixture=await reconciliationFixture({sameConversation:false});
     const blocked=await beginOp(recoveryFixture.current,{p_binding_id:recoveryFixture.b.id,
       p_args:{path:restoreConfig.path,content:restoreContent,overwrite:true,operationId:'kocre-'+recoveryFixture.current.id+'-managed-file-restore-v1'}});
     assert.equal(blocked.operation,null);assert.equal(blocked.blockedOperation.id,recoveryFixture.op.id);
-    await denied(recordOp(recoveryFixture.old,recoveryFixture.op,'completed'),'40001');
+    await denied(recordOp(recoveryFixture.old,recoveryFixture.op,'completed'),businessConflictCode);
     assert.equal((await readOperation(recoveryFixture)).state,'unknown');
-    assert.equal((await owner.query("select to_regprocedure('public.support_reconcile_operation(uuid,uuid,text,bigint,uuid,text,jsonb,jsonb)') value")).rows[0].value,null);
+    const reconciler = (await owner.query("select to_regprocedure('public.support_reconcile_operation(uuid,uuid,text,bigint,uuid,text,jsonb,jsonb)') value")).rows[0].value;
+    if (historicalSchema) assert.equal(reconciler, null); else assert.ok(reconciler);
     assert.equal((await claim(recoveryFixture.snapshot.conversation.id,'cannot-reclaim-cancelled')).job,null);
   });
-  await test('the additive reconciliation migration applies and keeps receipt recovery service-only',async()=>{
-    await owner.query(await readFile(join(root,'supabase/migrations/20261203003751_support_operation_reconciliation.sql'),'utf8'));
+  await test('receipt recovery is available only through service authority',async()=>{
+    if (historicalSchema) await owner.query(await readFile(join(root,'supabase/migrations/20261203003751_support_operation_reconciliation.sql'),'utf8'));
     await denied(reconcile(recoveryFixture,completedReceipt(recoveryFixture),{}, {},'authenticated'),'42501');
     await denied(reconcile(recoveryFixture,completedReceipt(recoveryFixture),{}, {},'anon'),'42501');
     const acl=await owner.query("select has_function_privilege('service_role','public.support_reconcile_operation(uuid,uuid,text,bigint,uuid,text,jsonb,jsonb)','EXECUTE') service,has_function_privilege('authenticated','public.support_reconcile_operation(uuid,uuid,text,bigint,uuid,text,jsonb,jsonb)','EXECUTE') browser");
@@ -412,10 +426,10 @@ try {
   });
   await test('receipt recovery requires the current fence, exact tenant and exact provider target',async()=>{
     const f=await reconciliationFixture(),other=await reconciliationFixture(),foreign=await reconciliationFixture({org:ids.orgB,actor:ids.bob});
-    await denied(reconcile(f,completedReceipt(f),{}, {p_fence:Number(f.current.lease_fence)+1}),'40001');
+    await denied(reconcile(f,completedReceipt(f),{}, {p_fence:Number(f.current.lease_fence)+1}),businessConflictCode);
     await denied(reconcile(other,completedReceipt(f),{}, {p_operation_id:f.op.id}),'42501');
     await denied(reconcile(foreign,completedReceipt(f),{}, {p_operation_id:f.op.id}),'42501');
-    await denied(reconcile(f,completedReceipt(f),{}, {p_job_id:f.old.id,p_worker_id:f.old.lease_owner,p_fence:f.old.lease_fence}),'40001');
+    await denied(reconcile(f,completedReceipt(f),{}, {p_job_id:f.old.id,p_worker_id:f.old.lease_owner,p_fence:f.old.lease_fence}),businessConflictCode);
     await owner.query('update support_device_bindings set revoked_at=clock_timestamp() where id=$1',[f.b.id]);
     await denied(reconcile(f,completedReceipt(f)),'42501');
     assert.equal((await readOperation(f)).state,'unknown');
@@ -497,7 +511,7 @@ try {
     assert.equal(result.state,'failed');assert.equal(result.evidence.noEffect,true);
     assert.equal(result.evidence.verified,false);assert.equal(result.reconciled_by_job_id,f.current.id);
     assert.deepEqual(await reconcile(f,receipt),result);
-    await denied(reconcile(f,completedReceipt(f)),'40001');
+    await denied(reconcile(f,completedReceipt(f)),businessConflictCode);
     const native=await reconciliationFixture();
     const nativeFailure={deviceId:native.b.pc_device_id,requestId:native.op.pc_request_id,state:'completed',pending:false,result:{success:false,effectOutcome:'not_started',error:{code:'PATH_NOT_ALLOWED'}}};
     assert.equal((await reconcile(native,nativeFailure)).state,'failed');
@@ -533,7 +547,7 @@ try {
     await message({},requestId)
     assert.equal((await owner.query("select count(*)::int n from support_requests where actor_id=$1 and created_at>clock_timestamp()-interval '1 minute'",[ids.alice])).rows[0].n,20)
   })
-  console.log(`PASS: ${count} native PostgreSQL qualification groups`)
+  console.log(`PASS: ${count} native PostgreSQL qualification groups (${historicalSchema ? 'historical recovery reproduction' : 'current schema with PT409 business conflicts'})`)
 } catch (error) {
   process.exitCode=1
   console.error('SQL qualification failed:',error?.message || error || 'Local PostgreSQL startup failed')

@@ -22,9 +22,10 @@ const cluster = new EmbeddedPostgres({ databaseDir: join(dataDir, 'data'), user:
   onError(error) { console.error('Local PostgreSQL:', error?.message || error) },
 })
 const migrationPath = 'supabase/migrations/20261203053854_acceptance_driven_customer_activation.sql'
+const conflictMigrationPath = 'supabase/migrations/20261203062353_activation_business_conflict_errors.sql'
 const ids = Object.fromEntries(['ops', 'admin', 'super', 'unlinked', 'unknown'].map(key => [key, randomUUID()]))
 const checks = []
-let owner, version, migrationSha256
+let owner, version, migrationSha256, conflictMigrationSha256
 const hash = value => createHash('sha256').update(value).digest('hex')
 
 async function as(role, actor, sql, values = []) {
@@ -147,16 +148,23 @@ try {
   for (const file of ['20261202230516_support_technician_loop.sql', '20261203003751_support_operation_reconciliation.sql', '20261203043755_customer_computer_enrollment.sql']) {
     await owner.query(await readFile(join(root, 'supabase/migrations', file), 'utf8'))
   }
-  if (process.argv.includes('--release-only')) {
+  if (process.argv.includes('--release-only') || process.argv.includes('--conflict-release-only')) {
     const { qualifyCustomerActivationRelease } = await import('./test-customer-activation-release-fixture.mjs')
-    const metadata = await qualifyCustomerActivationRelease({ root, owner, as, test, denied, profile, ids })
-    console.log(JSON.stringify({ result: 'passed', mode: 'guarded_release', checks: checks.length, postgresVersion: version, ...metadata,
+    let metadata = await qualifyCustomerActivationRelease({ root, owner, as, test, denied, profile, ids })
+    if (process.argv.includes('--conflict-release-only')) {
+      const { qualifyActivationConflictRelease } = await import('./test-activation-conflict-release-fixture.mjs')
+      metadata = await qualifyActivationConflictRelease({ root, owner, as, test, denied, workspace, publish, act })
+    }
+    console.log(JSON.stringify({ result: 'passed', mode: process.argv.includes('--conflict-release-only') ? 'guarded_conflict_release' : 'guarded_release', checks: checks.length, postgresVersion: version, ...metadata,
       execution: 'isolated_fixture_only', scope: 'Native transaction, history, schema/ACL rollback and protected-row tests; wrapper never sent to a hosted database.' }, null, 2))
   } else {
   await test('activation migration applies on native PostgreSQL with existing support and enrollment schema', async () => {
     const source = await readFile(join(root, migrationPath), 'utf8')
     migrationSha256 = hash(source)
     await owner.query(source)
+    const conflictSource = await readFile(join(root, conflictMigrationPath), 'utf8')
+    conflictMigrationSha256 = hash(conflictSource)
+    await owner.query(conflictSource)
     assert.equal((await owner.query("select relrowsecurity from pg_class where oid='public.service_order_requests'::regclass")).rows[0].relrowsecurity, true)
     const functions = (await owner.query("select proname,prosecdef,proconfig from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and proname in ('service_order_publish','service_order_action','prevent_direct_commercial_activation') or n.nspname='support_private' and proname in ('offer_snapshot','service_order_guard','service_order_request_guard','activation_actor','activation_check_keys')")).rows
     assert.equal(functions.length, 8)
@@ -204,7 +212,7 @@ try {
     const fixture = await workspace()
     const args = publishArgs(fixture)
     await owner.query("update organizations set discovery_profile=discovery_profile || '{\"changed\":true}'::jsonb where id=$1", [fixture.org])
-    await denied(rpc('service_order_publish', args), '40001', 'activation_request_changed')
+    await denied(rpc('service_order_publish', args), 'PT409', 'activation_request_changed')
     assert.equal(await orderCount(fixture.org), 0)
     for (const status of ['paused', 'former', 'active']) {
       const blocked = await workspace({ status })
@@ -272,10 +280,10 @@ try {
       await denied(act(fixture, order, 'accept', { ...acceptance(order), ...changes }), '22023', 'activation_acknowledgement_required')
     }
     for (const changes of [{ termsVersion: 'other' }, { termsHash: '0'.repeat(64) }, { offerHash: '0'.repeat(64) }]) {
-      await denied(act(fixture, order, 'accept', { ...acceptance(order), ...changes }), '40001', 'activation_terms_changed')
+      await denied(act(fixture, order, 'accept', { ...acceptance(order), ...changes }), 'PT409', 'activation_terms_changed')
     }
     await denied(act(fixture, order, 'accept', { ...acceptance(order), is_internal_test: true }), '22023', 'activation_invalid_request')
-    await denied(act(fixture, order, 'accept', acceptance(order), { p_expected_revision: 1 }), '40001', 'activation_revision_conflict')
+    await denied(act(fixture, order, 'accept', acceptance(order), { p_expected_revision: 1 }), 'PT409', 'activation_revision_conflict')
     assert.deepEqual(await readOrder(order.id), order)
     assert.equal((await readOrg(fixture.org)).client_status, 'lead')
   })
@@ -322,7 +330,7 @@ try {
       () => rpc('service_order_action', left), () => rpc('service_order_action', right))
     assert.equal(results.filter(r => r.status === 'fulfilled').length, 1)
     const failure = results.find(r => r.status === 'rejected').reason
-    assert.equal(failure.code, '40001')
+    assert.equal(failure.code, 'PT409')
     assert.equal(failure.message, 'activation_revision_conflict')
     assert.equal((await readOrder(order.id)).revision, 1)
     assert.equal((await receiptCount(left.p_request)) + (await receiptCount(right.p_request)), 1)
@@ -437,7 +445,7 @@ try {
     assert.equal((await readOrder(order.id)).status, 'accepted')
     assert.equal((await readOrg(fixture.org)).client_status, 'lead')
   })
-  console.log(JSON.stringify({ result: 'passed', checks: checks.length, postgresVersion: version, migrationSha256,
+  console.log(JSON.stringify({ result: 'passed', checks: checks.length, postgresVersion: version, migrationSha256, conflictMigrationSha256,
     execution: 'isolated_fixture_only', confirmationBoundary: 'Verified email and authenticated user/profile identity are enforced and tested by the API; SQL gains no auth.users read privilege.',
     scope: 'Real PostgreSQL locks, constraints, RLS, ACLs, durable replay and transaction rollback; no hosted database or real commercial evidence used.' }, null, 2))
   }
