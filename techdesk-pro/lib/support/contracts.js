@@ -14,6 +14,19 @@ export const CUSTOMER_ACTIONS = ['request_support', 'request_human', 'still_brok
 export const STAFF_ACTIONS = ['takeover', 'return_to_ai', 'set_status', 'set_priority']
 export const TICKET_STATES = ['open', 'in_progress', 'waiting_on_client', 'waiting_client', 'waiting_vendor', 'resolved', 'closed']
 
+// These intentional state conflicts use PT409 rather than PostgreSQL's
+// retryable serialization code. Keep the allowlist exact: an unrelated
+// provider error must not silently become a control/authority transition.
+const BUSINESS_CONFLICT_MESSAGES = new Set([
+  'support_revision_conflict', 'support_human_owned', 'support_stale_lease',
+  'support_target_immutable', 'support_request_incomplete',
+  'support_operation_terminal', 'support_operation_already_dispatched',
+  'support_uncertain_effect_requires_reconciliation', 'support_reconciliation_terminal_conflict',
+])
+export function isSupportBusinessConflict(error) {
+  return error?.code === 'PT409' && BUSINESS_CONFLICT_MESSAGES.has(error?.message)
+}
+
 export function isStaff(profile) { return profile?.role === 'admin' || profile?.role === 'super_admin' }
 export function id(value, label, optional = false) {
   if (optional && (value === null || value === undefined || value === '')) return null
@@ -102,7 +115,7 @@ export function supportFailure(error) {
   if (code === '42501' || /support_forbidden|actor_not_authorized|forbidden/i.test(message)) return new SupportError('This conversation is not available to your account.', 403, 'forbidden')
   if (/not_found|not found/i.test(message)) return new SupportError('This conversation could not be found.', 404, 'not_found')
   if (/rate_limit|too many/i.test(message)) return new SupportError('Your recent requests are saved. Please wait a moment before sending another.', 429, 'rate_limited')
-  if (code === '23505' || /idempotency|request_conflict|replay|revision|stale|lease|fence/i.test(message)) return new SupportError('This request changed while it was being processed. Reload the conversation to see the saved result.', 409, 'request_conflict')
+  if (isSupportBusinessConflict(error) || code === '23505' || /idempotency|request_conflict|replay|revision|stale|lease|fence/i.test(message)) return new SupportError('This request changed while it was being processed. Reload the conversation to see the saved result.', 409, 'request_conflict')
   if (code === '22023' || code === '23514') return new SupportError('This request is not valid for the current conversation.', 400, 'support_request_invalid')
   return new SupportError('Your request could not be confirmed. Keep your draft and retry with the same message identifier.', 503, 'support_unavailable')
 }

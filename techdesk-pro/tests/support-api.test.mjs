@@ -81,6 +81,25 @@ test('changed-payload replay conflicts and database diagnostics remain private',
   assert.equal(h.scheduled.length, 0)
 })
 
+test('known PT409 business conflicts return a terminal sanitized 409 without scheduling work', async () => {
+  for (const message of ['support_revision_conflict', 'support_human_owned', 'support_stale_lease',
+    'support_target_immutable', 'support_request_incomplete', 'support_operation_terminal',
+    'support_operation_already_dispatched', 'support_uncertain_effect_requires_reconciliation',
+    'support_reconciliation_terminal_conflict']) {
+    const h = harness({ error: { code: 'PT409', message, details: 'private-database-detail' } })
+    const response = await h.handlers.message(request(payload))
+    assert.equal(response.status, 409, message)
+    const body = await response.json()
+    assert.equal(body.code, 'request_conflict')
+    assert.doesNotMatch(JSON.stringify(body), /private-database-detail|support_operation|support_human_owned/)
+    assert.equal(h.scheduled.length, 0)
+  }
+  const unknown = harness({ error: { code: 'PT409', message: 'unrelated_provider_failure private-detail' } })
+  const response = await unknown.handlers.message(request(payload))
+  assert.equal(response.status, 503)
+  assert.doesNotMatch(await response.text(), /private-detail|unrelated_provider/)
+})
+
 test('private operation evidence and full ticket fields do not enter public projections', () => {
   const projected = projectSnapshot({ conversation: { id: conversationId, organization_id: orgId, control_mode: 'ai', selected_device_id: requestId }, ticket: { id: requestId, description: 'private', ai_summary: 'internal' }, work: { state: 'succeeded', result: { customerSummary: 'Verified.', evidence: { secret: 'private output' } } } })
   assert.doesNotMatch(JSON.stringify(projected), /private|internal|secret|organization_id/)

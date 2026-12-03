@@ -406,7 +406,7 @@ test('database rejection codes stay concrete while provider details never reach 
     ['activation_setup_incomplete', 409], ['activation_internal_test_billing_disabled', 409]]) {
     const db = database()
     const { order } = await publish(db)
-    db.onRpc = async () => ({ data: null, error: { message: code, details: 'private-database-detail' } })
+    db.onRpc = async () => ({ data: null, error: { code: 'PT409', message: code, details: 'private-database-detail' } })
     const response = await handlers(db).POST(request(acceptance(order)))
     assert.equal(response.status, status)
     const text = await response.text()
