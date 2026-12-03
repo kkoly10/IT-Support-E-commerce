@@ -88,7 +88,7 @@ export async function POST(request) {
         .order('created_at', { ascending: true })
       if (messagesError) throw new Error('Could not load response-time evidence.')
 
-      const firstReplyAt = getFirstAgentReplyAt(msgs)
+      const firstReplyAt = getFirstAgentReplyAt(msgs, ticket.created_at)
       if (!firstReplyAt) continue
 
       withResponseCount += 1

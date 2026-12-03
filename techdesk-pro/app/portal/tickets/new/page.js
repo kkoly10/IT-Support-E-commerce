@@ -5,6 +5,7 @@ import { createClient } from '../../../../lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { CATEGORY_LABELS, REQUEST_CATEGORY_OPTIONS, normalizeRequestCategory } from '../../../../lib/support-ui'
 import { createTicketSubmission } from '../../../../lib/support-submission.mjs'
+import { readSupportState, submitSupportCommand, supportStorage } from '../../../../lib/support-thread-client.mjs'
 
 export default function NewTicketPage() {
   const [title, setTitle] = useState('')
@@ -18,19 +19,24 @@ export default function NewTicketPage() {
   const [userId, setUserId] = useState(null)
   const [orgId, setOrgId] = useState(null)
   const [savedTicketId, setSavedTicketId] = useState(null)
+  const [pendingDelivery, setPendingDelivery] = useState(false)
 
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
   const submitRequest = useMemo(() => createTicketSubmission({
     async save({ fields }) {
-      const { data: ticket, error: ticketErr } = await supabase
-        .from('tickets')
-        .insert(fields)
-        .select()
-        .single()
-
-      if (ticketErr) throw ticketErr
-      return ticket
+      const data = await submitSupportCommand({
+        storage: supportStorage(), key: `kocre:support:${fields.created_by}:ticket-form`,
+        path: '/api/support/tickets',
+        payload: {
+          title: fields.title.trim(), description: fields.description.trim(), category: fields.category,
+          priority: fields.priority, platform: fields.platform, deviceId: null,
+        },
+        validateReceipt: receipt => Boolean(receipt.ticket?.id && receipt.conversation?.id),
+        signal: AbortSignal.timeout(30000),
+      })
+      setPendingDelivery(false)
+      return data.ticket
     },
     async afterSave(ticket, { fields, attachments }) {
       const failedUploads = []
@@ -56,18 +62,6 @@ export default function NewTicketPage() {
           console.error('Attachment upload failed:', uploadError)
           failedUploads.push(file.name)
         }
-      }
-
-      // Optional AI work cannot invalidate the ticket already saved above.
-      try {
-        const workflowRes = await fetch('/api/ai/post-create-ticket', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ticketId: ticket.id }),
-        })
-        if (!workflowRes.ok) console.warn('Post-create AI workflow returned non-OK status. Ticket was still created.')
-      } catch (workflowError) {
-        console.warn('Post-create AI workflow was unavailable. Ticket was still created.', workflowError)
       }
 
       return { failedUploads }
@@ -106,6 +100,16 @@ export default function NewTicketPage() {
     }
   }, [supabase])
 
+  useEffect(() => {
+    if (!userId) return
+    const saved = readSupportState(supportStorage(), `kocre:support:${userId}:ticket-form`)
+    if (!saved?.payload) return
+    const fields = saved.payload
+    setTitle(fields.title || ''); setDescription(fields.description || '')
+    setCategory(fields.category || 'helpdesk'); setPriority(fields.priority || 'medium'); setPlatform(fields.platform || '')
+    setPendingDelivery(true)
+  }, [userId])
+
   async function handleSubmit(e) {
     e.preventDefault()
     if (loading || savedTicketId) return
@@ -135,6 +139,7 @@ export default function NewTicketPage() {
     } catch (err) {
       console.error('Error creating support request:', err)
       setError(err.message || 'Failed to create support request')
+      setPendingDelivery(Boolean(readSupportState(supportStorage(), `kocre:support:${userId}:ticket-form`)))
       setLoading(false)
       return
     }
@@ -168,9 +173,8 @@ export default function NewTicketPage() {
 
       <h1 style={{ fontSize: '1.4rem', marginBottom: 4 }}>New Support Request</h1>
       <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem', marginBottom: 24 }}>
-        Describe your issue and our support team will review it. AI may help organize the
-        request and prepare guidance for review. You can follow updates and reply from
-        the request conversation.
+        Describe the issue here, or <a href="/portal/atlas">start a conversation with Atlas</a>.
+        Your saved request keeps its conversation, progress, and support handoff together.
       </p>
 
       <div
@@ -203,6 +207,10 @@ export default function NewTicketPage() {
             </div>
           )}
 
+          {pendingDelivery && <p role="status" style={{ padding: 12, borderRadius: 8, background: '#fffaf0', color: '#755922', fontSize: '.85rem' }}>
+            The previous submission is awaiting confirmation. Retry safely below; the same request ID will be used. If you reloaded, select any attachments again before retrying.
+          </p>}
+          <fieldset disabled={loading || pendingDelivery || Boolean(savedTicketId)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <div className="form-group">
             <label htmlFor="title">Title *</label>
             <input
@@ -279,10 +287,12 @@ export default function NewTicketPage() {
             </select>
           </div>
 
+          </fieldset>
           <div className="form-group">
             <label>Attachments (optional)</label>
             <input
               type="file"
+              disabled={loading || Boolean(savedTicketId)}
               multiple
               accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx,.csv,.txt"
               onChange={(e) => setFiles(Array.from(e.target.files))}
@@ -294,13 +304,14 @@ export default function NewTicketPage() {
             )}
           </div>
 
+          <p style={{ fontSize: '.75rem', color: 'var(--ink-muted)' }}>Shared with your organization and Kocre support. Do not include passwords or sign-in codes.</p>
           <button
             type="submit"
             className="auth-submit"
             disabled={loading || Boolean(savedTicketId) || !title || !description || !category}
             style={{ marginTop: 8 }}
           >
-            {savedTicketId ? 'Request saved' : loading ? 'Submitting...' : 'Submit Support Request'}
+            {savedTicketId ? 'Request saved' : loading ? 'Saving...' : pendingDelivery ? 'Retry saved request safely' : 'Submit Support Request'}
           </button>
         </form>
       </div>

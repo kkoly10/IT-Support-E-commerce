@@ -1,0 +1,109 @@
+{
+  "messages": 17,
+  "migration": {
+    "bytes": 63069,
+    "md5": "b87f2bb851c9b2e11cd6252fd4602af5",
+    "name": "support_technician_loop",
+    "version": "20261202230516"
+  },
+  "rpcs": [
+    {
+      "anonymous": false,
+      "browser": false,
+      "name": "support_action",
+      "service": true
+    },
+    {
+      "anonymous": false,
+      "browser": false,
+      "name": "support_assert_execution",
+      "service": true
+    },
+    {
+      "anonymous": false,
+      "browser": false,
+      "name": "support_begin_operation",
+      "service": true
+    },
+    {
+      "anonymous": false,
+      "browser": false,
+      "name": "support_checkpoint_job",
+      "service": true
+    },
+    {
+      "anonymous": false,
+      "browser": false,
+      "name": "support_claim_job",
+      "service": true
+    },
+    {
+      "anonymous": false,
+      "browser": false,
+      "name": "support_create_ticket",
+      "service": true
+    },
+    {
+      "anonymous": false,
+      "browser": false,
+      "name": "support_enqueue_ticket",
+      "service": true
+    },
+    {
+      "anonymous": false,
+      "browser": false,
+      "name": "support_ensure_conversation",
+      "service": true
+    },
+    {
+      "anonymous": false,
+      "browser": false,
+      "name": "support_finish_job",
+      "service": true
+    },
+    {
+      "anonymous": false,
+      "browser": false,
+      "name": "support_promote_job",
+      "service": true
+    },
+    {
+      "anonymous": false,
+      "browser": false,
+      "name": "support_record_operation",
+      "service": true
+    },
+    {
+      "anonymous": false,
+      "browser": false,
+      "name": "support_submit_message",
+      "service": true
+    }
+  ],
+  "tables": [
+    {
+      "name": "support_conversations",
+      "rls": true
+    },
+    {
+      "name": "support_device_bindings",
+      "rls": true
+    },
+    {
+      "name": "support_requests",
+      "rls": true
+    },
+    {
+      "name": "technician_jobs",
+      "rls": true
+    },
+    {
+      "name": "technician_operations",
+      "rls": true
+    }
+  ],
+  "tickets": 7,
+  "unscopedMessages": 0,
+  "appliedAt": "2026-12-02T23:41:07.755Z",
+  "sourceSha256": "f98cd090713ad9199b24d51740f38a6a209bccd95adb9b2ba583f37a89700cd6"
+}

@@ -16,48 +16,16 @@ Human supervision is permanent and intentional. Humans handle exceptions, novel/
 
 ## The architecture
 
-```text
-Customer / employee
-        │
-        ▼
-Kocre Portal
-├── Atlas AI — customer-facing copilot
-├── Tickets
-├── Devices
-├── Service / billing state
-└── Activity, approvals and reports
-        │
-        ▼
-Kocre Event + Job Layer
-        │
-        ▼
-Kocre AI Technician
-├── model/reasoning
-├── customer + service-entitlement context
-├── device/cloud telemetry
-├── diagnosis
-├── runbook/tool selection
-├── execution policy
-├── verification
-└── escalation / human handoff
-        │
-        ▼
-Personal Commands Cloud Control Plane
-        │
-        ├──────────────► DigitalOcean / cloud workloads
-        │
-        ▼
-Kocre Endpoint Agent
-(Personal Commands on each managed computer)
-├── system / app / process inspection
-├── PowerShell / shell execution
-├── filesystem and configuration work
-├── patch / maintenance actions
-├── local verification
-└── Mesh-backed interactive remote control
-        │
-        ▼
-Customer computer
+```mermaid
+flowchart TB
+  Intake["Portal or monitoring event"] --> Jobs["Durable jobs and exact customer scope"]
+  Jobs --> Technician["AI Technician"]
+  Technician --> Control["Personal Commands and managed target"]
+  Control --> Verification["Independent verification"]
+  Verification --> Record["Ticket and customer update"]
+  Verification -->|"Uncertain or outside scope"| Human["Human supervision"]
+  Human --> Jobs
+  Record -->|"Still broken"| Jobs
 ```
 
 External specialist systems such as MDR/SOC, backup and compliance platforms feed incidents/status into the same event layer rather than becoming separate technician workflows.
@@ -107,34 +75,22 @@ The endpoint package ultimately provides:
 - health/inventory/telemetry collection;
 - exact-device command and remediation execution;
 - verification results;
-- Mesh-backed interactive remote access;
-- temporary Tactical RMM integration while Tactical supplies commodity monitoring/patching that Personal Commands has not yet replaced.
+- native interactive remote access where the enrolled device and service scope permit it;
+- monitoring and maintenance through independently qualified endpoint capabilities.
 
-### Tactical RMM — temporary bridge, not the brain
+### Retired infrastructure
 
-Tactical RMM may provide monitoring, inventory, patching and alerting while Personal Commands grows fleet-grade equivalents. Prefer a configuration that avoids duplicate Mesh ownership.
+The former Mesh/Tactical servers are retired. They are not prerequisites for the new customer workflow, enrollment or technician execution. Historical integration fields and code must not be treated as evidence that those services are available. New monitoring providers feed the same durable event and job layer after their own qualification.
 
-Tactical may detect **what happened**. The Kocre AI Technician decides **what it means and what to do**, and Personal Commands performs and verifies the work.
+### Durable cloud operations
 
-### DigitalOcean — long-running operations
-
-DigitalOcean is the preferred home for long-running AI Technician workers, event processing, telemetry ingestion, schedules and other workloads that should not depend on a short web request.
-
-The Kocre portal may remain on Vercel while the autonomous operating layer runs independently.
+Durability belongs in the job and operation records, independent of a particular hosting provider. The current implementation uses Supabase for durable jobs and Vercel workers with a scheduled recovery trigger. An after-response nudge improves responsiveness; the schedule recovers work when the browser or web request is gone. Longer workloads can move to a dedicated worker host without changing the customer workflow or creating a second source of job truth.
 
 ## Multi-tenant requirement
 
 Personal Commands began as one owner controlling their own computers. The MSP version must make the following hierarchy first-class:
 
-```text
-Kocre
-└── Organization
-    ├── Sites
-    ├── Users
-    ├── Devices
-    ├── Cloud workloads
-    └── Service entitlements
-```
+Each Kocre organization owns its sites, users, devices, cloud workloads and service entitlements. Public support conversations are shared within that organization; internal notes and operation evidence are restricted to staff. Cross-organization access must be refused in the database as well as the API.
 
 Every action must be bound to the exact tenant and target. The AI Technician must know what the client purchased, what device/workload it is acting on, what evidence triggered the work, what it changed and how the result was verified.
 

@@ -77,10 +77,21 @@ async function ghostFixture({ status = 'open', data = usableKnowledge, providerE
 const businessWrites = db => db.writes.filter(write => write.table !== 'ghost_activity_logs')
 const statusWrites = db => db.writes.filter(write => write.table === 'tickets' && Object.hasOwn(write.values, 'status'))
 
-test('resolve-and-publish provider failure cannot resolve the ticket or write knowledge', async () => {
-  const qa = await ghostFixture({ providerError: new Error('Provider unavailable') })
+for (const status of ['open', 'in_progress', 'waiting_on_client']) {
+  test(`knowledge publication rejects an ${status} request before AI or business effects`, async () => {
+    const qa = await ghostFixture({ status })
+    await assert.rejects(qa.runGhostTicketAction('qa-ticket', 'resolve_and_publish'), /resolved or closed/)
+    assert.equal(qa.db.tables.tickets[0].status, status)
+    assert.equal(qa.calls.length, 0)
+    assert.deepEqual(businessWrites(qa.db), [])
+    assert.equal(qa.db.tables.ghost_activity_logs[0].outcome_status, 'error')
+  })
+}
+
+test('knowledge provider failure preserves the resolved ticket and cannot write knowledge', async () => {
+  const qa = await ghostFixture({ status: 'resolved', providerError: new Error('Provider unavailable') })
   await assert.rejects(qa.runGhostTicketAction('qa-ticket', 'resolve_and_publish'), /Provider unavailable/)
-  assert.equal(qa.db.tables.tickets[0].status, 'open')
+  assert.equal(qa.db.tables.tickets[0].status, 'resolved')
   assert.deepEqual(businessWrites(qa.db), [])
   assert.equal(qa.db.tables.ghost_activity_logs[0].outcome_status, 'error')
   assert.equal(qa.calls[0].workload, 'ghost')
@@ -98,9 +109,9 @@ test('invalid knowledge content is rejected before every persistence side effect
     { ...usableKnowledge, reusable_fix_guidance: '\n' },
   ]
   for (const data of invalid) {
-    const qa = await ghostFixture({ data })
+    const qa = await ghostFixture({ status: 'resolved', data })
     await assert.rejects(qa.runGhostTicketAction('qa-ticket', 'resolve_and_publish'), /AI returned/)
-    assert.equal(qa.db.tables.tickets[0].status, 'open')
+    assert.equal(qa.db.tables.tickets[0].status, 'resolved')
     assert.deepEqual(businessWrites(qa.db), [])
   }
 })
@@ -111,11 +122,11 @@ for (const [stage, table, action, predicate] of [
   ['article publication', 'kb_articles', 'insert'],
   ['published-draft status', 'kb_sop_drafts', 'update', values => values.status === 'published'],
 ]) {
-  test(`resolve-and-publish does not resolve after a failed ${stage}`, async () => {
-    const qa = await ghostFixture()
+  test(`knowledge publication preserves terminal status after a failed ${stage}`, async () => {
+    const qa = await ghostFixture({ status: 'resolved' })
     qa.db.failNext(table, action, predicate)
     await assert.rejects(qa.runGhostTicketAction('qa-ticket', 'resolve_and_publish'))
-    assert.equal(qa.db.tables.tickets[0].status, 'open')
+    assert.equal(qa.db.tables.tickets[0].status, 'resolved')
     assert.deepEqual(statusWrites(qa.db), [])
     assert.equal(qa.db.tables.ghost_activity_logs.at(-1).outcome_status, 'error')
     if (stage === 'published-draft status') {
@@ -126,32 +137,33 @@ for (const [stage, table, action, predicate] of [
 }
 
 for (const failure of ['article', 'draft-status']) {
-  test(`updating existing knowledge propagates ${failure} failure without resolving`, async () => {
-    const qa = await ghostFixture({ seed: {
+  test(`updating existing knowledge propagates ${failure} failure without changing terminal status`, async () => {
+    const qa = await ghostFixture({ status: 'closed', seed: {
       kb_sop_drafts: [{ id: 'existing-draft', ticket_id: 'qa-ticket', status: 'draft' }],
       kb_articles: [{ id: 'existing-article', source_draft_id: 'existing-draft', status: 'published' }],
     } })
     if (failure === 'article') qa.db.failNext('kb_articles', 'update')
     else qa.db.failNext('kb_sop_drafts', 'update', values => values.status === 'published')
     await assert.rejects(qa.runGhostTicketAction('qa-ticket', 'resolve_and_publish'))
-    assert.equal(qa.db.tables.tickets[0].status, 'open')
+    assert.equal(qa.db.tables.tickets[0].status, 'closed')
     assert.deepEqual(statusWrites(qa.db), [])
     assert.equal(qa.db.tables.kb_articles.length, 1)
   })
 }
 
-test('successful publication precedes the only resolution status write', async () => {
-  const qa = await ghostFixture()
+test('successful knowledge publication never writes a ticket status', async () => {
+  const qa = await ghostFixture({ status: 'resolved' })
   const result = await qa.runGhostTicketAction('qa-ticket', 'resolve_and_publish')
   assert.equal(result.success, true)
   assert.equal(result.updatedStatus, 'resolved')
   assert.equal(qa.db.tables.tickets[0].status, 'resolved')
   assert.deepEqual(businessWrites(qa.db).map(write => `${write.table}:${write.action}`), [
-    'kb_sop_drafts:insert', 'ticket_messages:insert', 'kb_articles:insert', 'kb_sop_drafts:update', 'tickets:update',
+    'kb_sop_drafts:insert', 'ticket_messages:insert', 'kb_articles:insert', 'kb_sop_drafts:update',
   ])
   assert.equal(qa.db.tables.ticket_messages[0].is_internal_note, true)
   assert.equal(qa.db.tables.kb_sop_drafts[0].status, 'published')
   assert.equal(result.articleId, qa.db.tables.kb_articles[0].id)
+  assert.deepEqual(statusWrites(qa.db), [])
 })
 
 for (const status of ['resolved', 'closed']) {
@@ -166,13 +178,15 @@ for (const status of ['resolved', 'closed']) {
   })
 }
 
-test('final ticket status failure reports partial publication rather than claiming completion', async () => {
-  const qa = await ghostFixture()
+test('knowledge publication has no ticket status update dependency', async () => {
+  const qa = await ghostFixture({ status: 'closed' })
   qa.db.failNext('tickets', 'update')
-  await assert.rejects(qa.runGhostTicketAction('qa-ticket', 'resolve_and_publish'), /article was published, but the support request status could not be updated/)
-  assert.equal(qa.db.tables.tickets[0].status, 'open')
+  const result = await qa.runGhostTicketAction('qa-ticket', 'resolve_and_publish')
+  assert.equal(result.success, true)
+  assert.equal(result.updatedStatus, 'closed')
+  assert.equal(qa.db.tables.tickets[0].status, 'closed')
   assert.equal(qa.db.tables.kb_articles[0].status, 'published')
-  assert.equal(qa.db.tables.ghost_activity_logs.at(-1).outcome_status, 'error')
+  assert.deepEqual(statusWrites(qa.db), [])
 })
 
 test('empty or nontext coach replies cannot be reported as successful suggestions', async () => {
@@ -199,18 +213,30 @@ for (const action of ['waiting_on_client_followup', 'request_access_details']) {
   })
 }
 
-test('valid reply and follow-up text remain internal drafts for the operator', async () => {
+test('valid reply text remains a suggestion for the operator', async () => {
   const coach = await ghostFixture({ data: { suggested_reply: ' Please confirm whether the test print worked. ' } })
   const suggestion = await coach.getTicketCoachSuggestion('qa-ticket')
   assert.equal(suggestion.suggested_reply, 'Please confirm whether the test print worked.')
   assert.deepEqual(businessWrites(coach.db), [])
 
-  const followup = await ghostFixture({ data: { draft: ' Please send the error text. ', suggested_status: 'waiting_on_client' } })
-  const result = await followup.runGhostTicketAction('qa-ticket', 'request_access_details')
-  assert.equal(result.draft, 'Please send the error text.')
-  assert.equal(followup.db.tables.tickets[0].status, 'waiting_on_client')
-  assert.equal(followup.db.tables.ticket_messages.length, 0)
 })
+
+for (const action of ['waiting_on_client_followup', 'request_access_details']) {
+  for (const status of ['open', 'in_progress', 'closed']) {
+    test(`${action} prepares a draft without sending or changing an ${status} request`, async () => {
+      const qa = await ghostFixture({ status, data: { draft: ' Please send the error text. ', suggested_status: 'waiting_on_client' } })
+      const result = await qa.runGhostTicketAction('qa-ticket', action)
+      assert.equal(result.success, true)
+      assert.equal(result.draft, 'Please send the error text.')
+      assert.equal(result.suggested_status, 'waiting_on_client')
+      assert.equal(Object.hasOwn(result, 'updatedStatus'), false)
+      assert.match(result.message, /status is unchanged/)
+      assert.equal(qa.db.tables.tickets[0].status, status)
+      assert.deepEqual(businessWrites(qa.db), [])
+      assert.equal(qa.db.tables.ticket_messages.length, 0)
+    })
+  }
+}
 
 test('standalone KB generation still requires a terminal ticket and never publishes automatically', async () => {
   const open = await ghostFixture()

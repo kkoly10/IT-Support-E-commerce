@@ -227,7 +227,7 @@ async function checkSLABreaches(orgId, plan) {
       .eq('ticket_id', ticket.id)
       .order('created_at', { ascending: true })
 
-    const firstReplyAt = getFirstAgentReplyAt(msgs)
+    const firstReplyAt = getFirstAgentReplyAt(msgs, ticket.created_at)
     if (firstReplyAt) continue // already responded; not a first-response breach
 
     const elapsedBusinessHours = businessHoursBetween(ticket.created_at, now)

@@ -3,21 +3,15 @@ import { useState, useEffect, useRef } from 'react'
 import { createClient } from '../../../../lib/supabase/client'
 import { useParams } from 'next/navigation'
 import { CATEGORY_LABELS, PRIORITY_COLORS, STATUS_COLORS, STATUS_LABELS, toLabel } from '../../../../lib/support-ui'
-import { submitSupportReply } from '../../../../lib/support-submission.mjs'
+import SupportThread from '../../../components/support/SupportThread'
 
 export default function TicketDetailPage() {
   const { id } = useParams()
   const [ticket, setTicket] = useState(null)
-  const [messages, setMessages] = useState([])
   const [attachments, setAttachments] = useState([])
-  const [newMessage, setNewMessage] = useState('')
-  const [sending, setSending] = useState(false)
-  const [replyError, setReplyError] = useState(null)
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState(null)
   const [orgId, setOrgId] = useState(null)
-  const messagesEndRef = useRef(null)
-  const replyInFlightRef = useRef(false)
   const supabase = createClient()
 
   // Rating state
@@ -31,13 +25,7 @@ export default function TicketDetailPage() {
 
   useEffect(() => {
     loadTicket()
-    setupRealtime()
-    return () => { supabase.removeAllChannels() }
   }, [id])
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
 
   async function loadTicket() {
     const { data: { user } } = await supabase.auth.getUser()
@@ -69,23 +57,10 @@ export default function TicketDetailPage() {
     setTicket(ticket)
 
     if (!ticket) {
-      setMessages([])
       setAttachments([])
       setLoading(false)
       return
     }
-
-    // Never expose internal staff notes or unreviewed AI draft replies to the
-    // client. The AI routes (triage/auto-resolve/post-create) write rows with
-    // is_internal_note: true; those must stay admin-only.
-    const { data: msgs } = await supabase
-      .from('ticket_messages')
-      .select('*, profiles(full_name, avatar_url)')
-      .eq('ticket_id', id)
-      .eq('is_internal_note', false)
-      .order('created_at', { ascending: true })
-
-    setMessages(msgs || [])
 
     const { data: atts } = await supabase
       .from('ticket_attachments')
@@ -111,61 +86,13 @@ export default function TicketDetailPage() {
     setLoading(false)
   }
 
-  function setupRealtime() {
-    supabase
-      .channel(`ticket-${id}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'ticket_messages',
-        filter: `ticket_id=eq.${id}`,
-      }, (payload) => {
-        // Mirror the initial-load filter — realtime delivers every row matching
-        // the ticket filter, including internal notes / AI drafts, so drop them.
-        if (payload.new?.is_internal_note) return
-        setMessages(prev => [...prev, payload.new])
-      })
-      .on('postgres_changes', {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'tickets',
-        filter: `id=eq.${id}`,
-      }, (payload) => {
-        setTicket(payload.new)
-      })
-      .subscribe()
-  }
-
-  async function handleSendMessage(e) {
-    e.preventDefault()
-    // Require a loaded ticket — loadTicket scoped that fetch by org, so a
-    // missing ticket here means this user isn't authorized to post on it.
-    if (!newMessage.trim() || !userId || !ticket || replyInFlightRef.current) return
-    replyInFlightRef.current = true
-    setSending(true)
-    setReplyError(null)
-
-    try {
-      const result = await submitSupportReply({
-        draft: newMessage,
-        save: (body) => supabase.from('ticket_messages').insert({
-          ticket_id: id,
-          sender_id: userId,
-          sender_type: 'client',
-          body,
-        }),
-      })
-
-      setNewMessage(result.draft)
-      setReplyError(result.error)
-      if (result.sent) {
-        // A subsequent refresh failure must not imply the saved reply failed.
-        loadTicket().catch((error) => console.warn('Reply saved, but conversation refresh failed.', error))
-      }
-    } finally {
-      replyInFlightRef.current = false
-      setSending(false)
-    }
+  const ticketStatusRef = useRef(null)
+  function handleConversationSnapshot(snapshot) {
+    const next = snapshot.ticket
+    if (!next || next.id !== id) return
+    if (ticketStatusRef.current && ticketStatusRef.current !== next.status) loadTicket().catch(() => {})
+    ticketStatusRef.current = next.status
+    setTicket(previous => previous ? { ...previous, status: next.status } : previous)
   }
 
   async function handleSubmitRating() {
@@ -239,7 +166,7 @@ export default function TicketDetailPage() {
       {/* Resolved Banner */}
       {isResolved && (
         <div className="ticket-resolved-banner">
-          This support request was {toLabel(ticket.status, STATUS_LABELS)} on {formatDate(ticket.resolved_at || ticket.closed_at || ticket.updated_at)}.
+          This support request is {toLabel(ticket.status, STATUS_LABELS).toLowerCase()}. If the same issue returns, choose “Still broken” in the conversation below.
         </div>
       )}
 
@@ -349,64 +276,7 @@ export default function TicketDetailPage() {
         </div>
       )}
 
-      {/* Conversation */}
-      <div className="ticket-conversation">
-        <div className="ticket-description-label">Conversation</div>
-
-        {messages.length === 0 ? (
-          <div className="ticket-no-messages">
-            No updates yet. Our support team will post the first update soon.
-          </div>
-        ) : (
-          <div className="message-list">
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`message ${msg.sender_type === 'client' ? 'message-client' : msg.sender_type === 'system' ? 'message-system' : 'message-agent'}`}
-              >
-                {msg.sender_type === 'system' ? (
-                  <div className="message-system-text">{msg.body}</div>
-                ) : (
-                  <>
-                    <div className="message-header">
-                      <span className="message-sender">
-                        {msg.profiles?.full_name || (msg.sender_type === 'ai' ? 'AI Assistant' : msg.sender_type === 'agent' ? 'Support Agent' : 'You')}
-                      </span>
-                      <span className="message-time">{formatDate(msg.created_at)}</span>
-                      {msg.ai_generated && <span className="message-ai-badge">AI</span>}
-                    </div>
-                    <div className="message-body">{msg.body}</div>
-                  </>
-                )}
-              </div>
-            ))}
-            <div ref={messagesEndRef} />
-          </div>
-        )}
-
-        {/* Reply Form */}
-        {ticket.status !== 'closed' && (
-          <form onSubmit={handleSendMessage} className="message-form">
-            <textarea
-              value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
-              placeholder="Share a reply or update for the support team..."
-              rows={3}
-              required
-              disabled={sending}
-              aria-describedby={replyError ? 'reply-error' : undefined}
-            />
-            {replyError && (
-              <p id="reply-error" role="alert" style={{ margin: 0, color: '#b42318', fontSize: '0.88rem' }}>
-                {replyError}
-              </p>
-            )}
-            <button type="submit" disabled={sending || !newMessage.trim()}>
-              {sending ? 'Sending...' : 'Send Reply'}
-            </button>
-          </form>
-        )}
-      </div>
+      {userId && <SupportThread key={id} ticketId={id} userId={userId} onSnapshot={handleConversationSnapshot} embedded />}
     </div>
   )
 }

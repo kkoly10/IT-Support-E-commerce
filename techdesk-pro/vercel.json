@@ -3,6 +3,10 @@
     {
       "path": "/api/ai/sentinel",
       "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/support/worker",
+      "schedule": "* * * * *"
     }
   ]
 }
