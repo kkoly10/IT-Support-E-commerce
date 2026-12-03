@@ -1,6 +1,8 @@
 # Atlas and the AI Technician — implementation contract
 
-Status: implementation and adversarial qualification in progress, 2026-12-02.
+**Released baseline:** the December 2, 2026 Atlas support and technician implementation is deployed, with real qualification limited to one approved QA Mac, health observations and one exact managed-file restoration. The [release record](../techdesk-pro/docs/ATLAS_TECHNICIAN_RELEASE_2026-12-02.md) records the deployed source, database migration and live evidence.
+
+**Recovery extension — database release checkpoint:** receipt-only reconciliation of a terminal predecessor's operation, a fresh inspection within the current claim, and truthful handoff when automatic device recovery exhausts its attempts. Qualification passed 335 application checks, 39 native PostgreSQL groups, 29 synthetic bridge guard checks, nine guarded migration-wrapper groups and an optimized production build. Four live boundary cases passed using a test-only owner MCP connection to the same approved Mac, each corroborated by one native write and independent readback. The additive migration was applied and verified at `2026-12-03T01:28:42.154Z`; application deployment was pending at that checkpoint. The [database release evidence](../techdesk-pro/docs/SUPPORT_RECOVERY_DATABASE_RELEASE.json) records the installed function, grants and exact source history. The [recovery record](../techdesk-pro/docs/ATLAS_RECOVERY_RELEASE_2026-12-02.md) preserves source hashes and the distinction between these results, scoped HTTP admission and hosted acceptance.
 
 ## Product decisions
 
@@ -65,9 +67,9 @@ Service-only, security-invoker RPCs explicitly recheck the verified actor. Publi
 - `technician_operations`: job/step uniqueness, immutable tool/args/target, stable PC request UUID, receipt/evidence, effect state. Uncertain mutating operations retain the device coordination lock until reconciled.
 - `support_device_bindings`: server-owned mapping from Kocre device to PC device, explicit approved runbooks and scope evidence, approver, expiry/revocation. Existing customer-editable device approval flags confer no authority.
 
-Required RPCs (agent may refine internals while preserving semantics): `support_submit_message`, `support_create_ticket`, `support_action`, `support_ensure_conversation`, `support_claim_job`, `support_checkpoint_job`, `support_finish_job`, `support_begin_operation`, `support_record_operation`. All job writes and publication require current unexpired lease owner plus fencing generation. Control changes invalidate running worker publication/effect authority. Already-started effects require reconciliation, not a false cancellation claim.
+The released privileged RPCs cover intake, legacy enqueue, claims, checkpoints, promotion, completion, execution authority and operation receipts. The exact signatures are in the [SQL contract](../techdesk-pro/docs/SUPPORT_SQL_CONTRACT.md). The recovery extension adds `support_reconcile_operation` through migration `20261203003751_support_operation_reconciliation.sql`; hosted database readback verified that RPC and its exact source history at `2026-12-03T01:28:42.154Z`. All job writes and publication require the current unexpired lease owner and fencing generation. Control changes invalidate running worker publication and effect authority. Already-started effects retain their identities until their actual outcomes are reconciled.
 
-Root implements HTTP/server orchestration against the SQL contract agreed with the schema owner. The SQL owner publishes exact argument/return shapes before dependent code is finalized.
+HTTP/server orchestration follows the SQL contract. Applying a migration and deploying compatible application code are separate release steps; local source and test results do not establish hosted availability.
 
 ## Worker and action policy
 
@@ -77,7 +79,17 @@ Fresh service and device scope are checked before any endpoint dispatch. An oper
 
 The gateway pins a configured HTTPS PC hub, uses an intentionally configured server credential, checks current fence/control/authority immediately before dispatch, persists operation identity first, and reconciles uncertain results with the original request UUID. Stop/private mode/native refusal remains authoritative. There is no fallback to another device or transport.
 
-Start with bounded diagnostic runbooks and an explicitly scoped managed-file restoration runbook suitable for an independently verified configuration repair. Paths, expected content/hash, and allowed changes are operator-owned runbook configuration, never arbitrary customer/model arguments. A successful command alone does not resolve a ticket. A fresh independent readback must establish the requested postcondition; otherwise publish the actual blocker and hand off.
+The released runbooks are `health_diagnostics` and `managed_file_restore`, with the latter requiring explicit scope for an independently verified configuration repair. Paths, expected content/hash, and allowed changes are operator-owned runbook configuration, never arbitrary customer/model arguments. A successful command alone does not resolve a ticket. A fresh independent readback must establish the requested postcondition; otherwise publish the actual blocker and hand off.
+
+### Receipt recovery extension — qualified source and applied database migration
+
+A new authorized worker can encounter a target lock left by a cancelled, human-owned, succeeded or failed predecessor. The extension reads the original Personal Commands receipt under its saved request UUID. It does not resubmit that operation, revive the old job or inherit its authority. A dedicated SQL RPC rechecks the current lease, organization, exact PC target and managed-file scope, then validates the original immutable operation and terminal source job.
+
+Only a confirmed successful original write, an authoritative no-effect receipt, or a database-proven prepared operation that was never dispatched can release that old lock. Pending, missing, mismatched, contradictory and unknown outcomes keep it. Receipt reconciliation records `verified:false`; it cannot resolve a ticket or substitute for current observation. The old job, ticket history and human-control decisions remain unchanged.
+
+After successful predecessor reconciliation, the executor repeats its complete fresh inspection within the **same claimed job**, with at most two internal passes. It then independently verifies the requested state before any resolution. This fresh pass does not consume another queue claim or extend the retry limit.
+
+Pending device outcomes and offline/busy states can retry after 30 seconds while the job has fewer than five claimed attempts. If the fifth attempt still cannot establish an outcome, the worker publishes an explicit human-handoff message and retains any uncertain operation for reconciliation. It does not tell the customer that another automatic retry is scheduled. Unexpected worker exceptions use a separate, shorter path: retries while the attempt count is below three, followed by human handling for a linked ticket or a failed conversation response. Lost leases cannot publish either path.
 
 ## Lifecycle and human supervision
 
@@ -87,4 +99,6 @@ Saved/queued receipts are `system` messages. Pre-promotion AI answers do not sat
 
 ## Release gates
 
-Verify actual PostgreSQL transactions/RLS, concurrent request dedupe, stale lease rejection, private-note isolation, target binding, scope revocation, takeover, uncertain-dispatch recovery, independent verification failure, reload/retry persistence, lead intake with execution hold, and one real authorized closed-loop fixture. Review preview and production results separately. Do not count design, mock tests, or tool registration as installed acceptance.
+The released baseline has recorded database, API, model, desktop UI, scheduled-health and real managed-file repair evidence. The current recovery extension has passed four live boundary cases: loss of delivery after a real native write, an actual child SIGKILL before completion recording, unavailable verification followed by a fresh read, and takeover/return to AI followed by predecessor receipt recovery. Each used the same approved 50-byte contents and exactly one independently audited native write. The test-only owner MCP bridge and disposable PostgreSQL qualify these recovery boundaries; they do not requalify scoped HTTP admission, natural-language diagnosis, endpoint reboot or Vercel host termination. Hosted migration, grant and history readback passed at `2026-12-03T01:28:42.154Z`. Compatible application deployment and hosted smoke verification were pending at that checkpoint and are recorded as separate release stages.
+
+Continue checking actual PostgreSQL transactions/RLS, concurrent request deduplication, stale lease rejection, private-note isolation, target binding, scope revocation, takeover, uncertain-effect recovery, independent verification failure, reload/retry persistence and lead intake with execution holds. Review local, preview and production results separately. Do not count design, synthetic native receipts, tool registration or a command exit code as installed acceptance.

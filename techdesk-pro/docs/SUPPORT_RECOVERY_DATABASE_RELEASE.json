@@ -1,0 +1,55 @@
+{
+  "status": "PASS",
+  "verifiedAt": "2026-12-03T01:28:42.154Z",
+  "projectRef": "ibmdgjfhuxlxmyejqqdx",
+  "applied": true,
+  "applyOperationId": "kocre-recovery-apply-reviewed-migration-20261203",
+  "applyProcessSessionId": "c6eeb768-c8ca-4213-b493-83d7d1d1b953",
+  "route": "authenticated Supabase CLI db query with explicit project ref",
+  "wrapperSha256": "d152ae4ffa908351b2758d5208ea0509c666412957d54f7ce9d423aa2f023e3f",
+  "sourceSha256": "62ef03bd79a5285c1b1f793577dabcba1fe996f98de3b531685a66a5626827e5",
+  "before": {
+    "active_jobs": 0,
+    "new_function_exists": false,
+    "new_version_exists": false,
+    "unresolved_mutations": 0
+  },
+  "after": {
+    "activeJobs": 0,
+    "function": {
+      "anonExecute": false,
+      "authenticatedExecute": false,
+      "bodySha256": "848179aa02fd6e9af05fc77c20fd27f72f02fe5c99690166165d6506de7b2177",
+      "config": [
+        "search_path=\"\""
+      ],
+      "publicExecute": false,
+      "securityDefiner": false,
+      "serviceRoleExecute": true,
+      "signature": "support_reconcile_operation(uuid,uuid,text,bigint,uuid,text,jsonb,jsonb)"
+    },
+    "migration": {
+      "bytes": 8811,
+      "name": "support_operation_reconciliation",
+      "sha256": "62ef03bd79a5285c1b1f793577dabcba1fe996f98de3b531685a66a5626827e5",
+      "statementCount": 1,
+      "version": "20261203003751"
+    },
+    "priorSourceSha256": "f98cd090713ad9199b24d51740f38a6a209bccd95adb9b2ba583f37a89700cd6",
+    "unresolvedMutations": 0
+  },
+  "postgrestSchemaReloadRequested": true,
+  "securityAdvisors": {
+    "count": 67,
+    "counts": {
+      "WARN:auth_leaked_password_protection": 1,
+      "WARN:authenticated_security_definer_function_executable": 4,
+      "WARN:pg_graphql_anon_table_exposed": 30,
+      "WARN:pg_graphql_authenticated_table_exposed": 32
+    },
+    "unchanged": true,
+    "beforeSha256": "2737ba93b0f3ee2a9d19c1aa1ce0121c98f43bae5b4520ab06abadcc2298b8ab",
+    "afterSha256": "2737ba93b0f3ee2a9d19c1aa1ce0121c98f43bae5b4520ab06abadcc2298b8ab"
+  },
+  "applicationDeployment": "pending"
+}

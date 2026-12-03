@@ -1,0 +1,44 @@
+{
+  "status": "PASS",
+  "groups": 9,
+  "passed": [
+    "missing prior history refuses without schema or history changes",
+    "wrong prior name refuses without schema or history changes",
+    "same-size modified prior SQL refuses by SHA256",
+    "wrong prior cardinality refuses without changes",
+    "preexisting new version refuses even without the function",
+    "preexisting function overload refuses without overwriting it",
+    "history insertion failure rolls back function creation and all grants",
+    "success installs service-only invoker function and exact source history atomically",
+    "duplicate application refuses and preserves installed function and exact history"
+  ],
+  "stage": "Local guarded-wrapper qualification before hosted application; subsequent hosted release is recorded separately.",
+  "timestamp": "2026-12-03T00:58:28.780Z",
+  "projectRef": "ibmdgjfhuxlxmyejqqdx",
+  "validatedRoute": "supabase db query --linked --project-ref ibmdgjfhuxlxmyejqqdx --file <reviewed-wrapper.sql>",
+  "hostedAppliedDuringWrapperValidation": false,
+  "subsequentHostedReleaseEvidence": "SUPPORT_RECOVERY_DATABASE_RELEASE.json",
+  "nativeVersion": "PostgreSQL 17.6 on x86_64-apple-darwin23.6.0, compiled by Apple clang version 16.0.0 (clang-1600.0.26.6), 64-bit",
+  "wrapper": {
+    "privateEvidenceFilename": "interruption-recovery-release-20261202.sql",
+    "bytes": 21263,
+    "sha256": "d152ae4ffa908351b2758d5208ea0509c666412957d54f7ce9d423aa2f023e3f"
+  },
+  "source": {
+    "version": "20261203003751",
+    "name": "support_operation_reconciliation",
+    "bytes": 8811,
+    "sha256": "62ef03bd79a5285c1b1f793577dabcba1fe996f98de3b531685a66a5626827e5"
+  },
+  "prior": {
+    "version": "20261202230516",
+    "name": "support_technician_loop",
+    "cardinality": 1,
+    "bytes": 63069,
+    "sha256": "f98cd090713ad9199b24d51740f38a6a209bccd95adb9b2ba583f37a89700cd6"
+  },
+  "lockTimeout": "3s",
+  "statementTimeout": "30s",
+  "atomicHistory": true,
+  "unrelatedHistorySentinelsPreserved": 2
+}

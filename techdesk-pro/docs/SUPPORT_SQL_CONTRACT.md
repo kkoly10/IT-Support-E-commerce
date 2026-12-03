@@ -1,10 +1,13 @@
 # Support SQL contract and qualification
 
-Migration: `supabase/migrations/20261202230516_support_technician_loop.sql`.
+## Migration and release state
 
-The migration was created with Supabase CLI 3.4.0. It is one explicit transaction.
-It has not been applied by the schema author to any hosted database. Production
-deployment and migration-history recording are separate release operations.
+| Migration | Current status |
+| --- | --- |
+| `supabase/migrations/20261202230516_support_technician_loop.sql` | Applied atomically to the hosted database with tracked migration history during the December 2, 2026 release. Hosted readback confirmed the RLS and privileged-function grants. |
+| `supabase/migrations/20261203003751_support_operation_reconciliation.sql` | Created through the Supabase CLI, qualified locally, then applied atomically with exact source history. Hosted function/grant/history readback passed at `2026-12-03T01:28:42.154Z`; application deployment was pending at that checkpoint. |
+
+The original migration was created with Supabase CLI 3.4.0 and uses one explicit transaction. The new receipt-reconciliation migration also uses an explicit transaction. See the [released baseline record](ATLAS_TECHNICIAN_RELEASE_2026-12-02.md) for hosted source, history and verification evidence. Local qualification and hosted release are separate operations. The [database release evidence](SUPPORT_RECOVERY_DATABASE_RELEASE.json) records the applied source, runtime function hash and grants; the [migration-wrapper qualification](SUPPORT_RECOVERY_MIGRATION_QA.json) records its nine prior-history, rollback and installation checks.
 
 ## Data contract
 
@@ -51,7 +54,7 @@ and non-staff approvers cannot authorize execution.
 stable `pc_request_id`, state, receipt and private evidence. States are `prepared`,
 `dispatched`, `pending`, `unknown`, `completed`, `failed`. An uncertain mutation
 keeps the unique PC-target lock across worker restart, takeover and target change.
-Another job receives the blocking operation reference; it cannot clear that lock.
+In the released baseline, another job receives the blocking operation reference and cannot clear that lock. The recovery migration adds a dedicated, receipt-only reconciliation path for a terminal predecessor. It preserves the original operation identity and records `reconciled_by_job_id`; current authority is independently checked before that historical receipt can release a lock.
 
 ## RPC signatures
 
@@ -74,6 +77,7 @@ the supplied verified actor against the stored organization membership.
 | `support_assert_execution` | Job ID/owner/fence, `p_binding_id uuid`, `p_runbook_id text` | `{job: rawJob, binding: rawBinding}` |
 | `support_begin_operation` | Job ID/owner/fence, `p_step_key text`, `p_binding_id uuid`, `p_runbook_id text`, `p_tool text`, `p_args jsonb`, `p_mutating boolean` | `{operation: rawOperationOrNull, created: boolean, blockedOperation: rawOperationOrNull}` |
 | `support_record_operation` | `p_operation_id uuid`, job ID/owner/fence, `p_state text`, `p_receipt jsonb={}`, `p_evidence jsonb={}` | Raw operation |
+| `support_reconcile_operation` **(hosted database verified)** | `p_operation_id uuid`, `p_job_id uuid`, `p_worker_id text`, `p_fence bigint`, `p_binding_id uuid`, `p_runbook_id text`, `p_receipt jsonb`, `p_evidence jsonb={}` | Original raw operation with recorded reconciliation; never a new operation |
 
 The three intake payloads use the camelCase HTTP fields in
 `docs/ATLAS_TECHNICIAN_IMPLEMENTATION.md` at the repository root. `support_action`
@@ -98,9 +102,7 @@ Lease durations are 15–300 seconds. Heartbeats require a still-current lease;
 they cannot revive an expired owner. Claims recheck active ownership after the
 conversation lock to prevent stale query snapshots from double-claiming. Queued
 turns keep chronological order, including backoff. `finish_job` with `queued`
-reads bounded `result.retryAfterSeconds` (1–3600 seconds; default 30). Five attempts
-transfer the issue to human ownership. `waiting_customer` and `waiting_device`
-are held states, not timed retries; use `queued` for automatic retry.
+reads bounded `result.retryAfterSeconds` (1–3600 seconds; default 30). A requested queued retry at the five-attempt limit transfers the issue to human ownership. The source-qualified application extension explicitly publishes that handoff when a device outcome remains uncertain at the limit. Successful receipt reconciliation and its fresh inspection stay within the current claim; they do not consume a sixth attempt. Unexpected worker exceptions have their own shorter retry policy in the application worker. `waiting_customer` and `waiting_device` are held states, not timed retries; use `queued` for automatic retry.
 
 `result.publicSender='system'` produces a system message with `ai_generated=false`,
 and does not count as an AI first response. Other worker messages use sender `ai`.
@@ -121,7 +123,27 @@ Allowed native tools are bounded in SQL as well as the executor:
 - Unknown effects cannot become `failed` merely to release the lock. A dispatched
   mutation needs confirmed `noEffect=true` for that failure transition.
 
+## Receipt reconciliation contract
+
+`support_reconcile_operation` is `SECURITY INVOKER` with an empty search path. Its migration revokes execution from `PUBLIC`, `anon` and `authenticated`, and grants it only to `service_role` in addition to the function owner. It introduces no browser or customer authority.
+
+The RPC first checks the current job's unexpired lease, fence, human-control state, exact target and active scope through `support_assert_execution`. Both the caller's runbook and the historical operation must be `managed_file_restore`; a health-only binding or null runbook is insufficient. The original operation must be a distinct job's same-organization, same-PC, mutating `filesystem.write`, with the exact `managed_file_restore:restore:v1` step and arguments defined by its original immutable binding. The original job must be terminal (`cancelled`, `human_owned`, `succeeded` or `failed`) with no lease owner or lease expiry. An active predecessor cannot be reconciled through this path.
+
+A revoked or replaced original binding remains historical evidence of what was requested. The new binding supplies current authority. The RPC does not issue a command or transfer the predecessor's authority to the new job.
+
+The accepted outcomes are deliberately narrow:
+
+- **Original successful receipt:** exact device/request identity, `pending:false`, state `completed`, matching original path and content byte count, `atomic:true`, `overwritten:true`, and no native error, failed execution or contradictory outcome.
+- **Original no-effect receipt:** explicit `not_started`, or a completed native failure that explicitly reports `not_started`, with no contradictory success, atomic-write, overwritten or nonzero-byte evidence. Merely asserting `noEffect:true` is insufficient.
+- **Never-dispatched preparation:** the locked original operation remains `prepared` under a terminal source job, with an empty receipt and `reconciliation:'never_dispatched'`. The execution protocol commits dispatch before calling the provider, so this case is established from durable state rather than a model assertion.
+
+Pending, unknown, missing, mismatched and contradictory receipts retain the target lock. Receipt/evidence inputs must be bounded JSON objects; caller-supplied `verified:true` is rejected. On a confirmed outcome, the RPC changes only the original operation's state, receipt, reconciliation evidence and `reconciled_by_job_id`. It forces `verified:false`, retains the original IDs/arguments and does not modify the old job, ticket or control state. Compatible repeated reconciliation is idempotent; conflicting terminal state is refused.
+
+After reconciliation, the current executor makes a complete fresh inspection and separate verification within the same claim, with at most two internal passes. Historical receipt completion cannot satisfy the new job's independent-read requirement or close its ticket.
+
 ## Local SQL qualification
+
+The current branch passed **39 native PostgreSQL 17.6 qualification groups** against the observed support baseline and both migrations. These SQL fixtures use synthetic provider receipts to challenge authority and state transitions. The additional group reproduces and guards the active-source lock inversion: reconciliation rejects an active source before waiting for its operation row, then revalidates terminal source authority under the row lock. The separate full application suite passed 335 checks; 29 synthetic bridge guards, nine native migration-wrapper groups and an optimized production build also passed. Local qualification is separate from the successful hosted database release verified at `2026-12-03T01:28:42.154Z`, documented in the [database release evidence](SUPPORT_RECOVERY_DATABASE_RELEASE.json).
 
 The runner uses a fresh native PostgreSQL 17.6 cluster, a unique temporary data
 directory and a random loopback TCP port on every run. It accepts no hosted
@@ -156,8 +178,8 @@ The suite covers actual concurrent connections, transaction rollback, RLS and
 function grants, profile join denial, author integrity, canonical history and
 promotion, legacy compatibility, stale claims/heartbeats/publication, staff
 takeover, request replay, queue bounds, exact execution scope/arguments,
-uncertain-effect locks, independent verification and post-readback revocation.
-These checks do not substitute for deployed PostgREST/realtime or real-device QA.
+uncertain-effect locks, independent verification and post-readback revocation. The recovery cases additionally cover terminal-predecessor receipt reconciliation, exact target and runbook authority, stale-worker denial, original-operation preservation, idempotent reconciliation, never-dispatched preparation, pending/unknown outcomes and contradictory no-effect evidence.
+These SQL checks do not substitute for deployed PostgREST/realtime or real-device QA. The separate `scripts/test-support-recovery-live.mjs` harness passed four live recovery boundaries against disposable PostgreSQL and the existing one-Mac fixture through an explicitly selected, test-only owner MCP bridge. Each case had one independently audited native write and fresh verification of the approved 50-byte contents. Scoped HTTP admission and the production HTTP adapter were outside that transport mode. See the [recovery qualification record](ATLAS_RECOVERY_RELEASE_2026-12-02.md) for receipts, audit coverage, source hashes and remaining hosted-release steps.
 
 Reference documentation reviewed: Supabase
 [database functions](https://supabase.com/docs/guides/database/functions),

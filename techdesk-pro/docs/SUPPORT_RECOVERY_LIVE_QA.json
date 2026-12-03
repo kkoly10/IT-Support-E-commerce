@@ -1,0 +1,433 @@
+{
+  "schemaVersion": 1,
+  "qualification": "Four real fixed-fixture interruption boundaries; source qualification, not hosted deployment or scoped HTTP admission.",
+  "releaseDate": "2026-12-02",
+  "releaseTimeZone": "America/New_York",
+  "qualifiedAt": "2026-12-03T01:23:47.587Z",
+  "source": {
+    "baseCommit": "10b8556c30f855e2ad69e675cfb35aebfac4193c",
+    "baseCommitDoesNotContainUnreleasedChanges": true,
+    "identity": "Exact working-tree hashes taken before each run; all four matched",
+    "files": {
+      "scripts/test-support-recovery-live.mjs": "2b21e94bb59540b8ba4993ff83d28e7a01b319d28c9a8911503a342b113efbc9",
+      "scripts/test-support-owner-mcp-bridge.mjs": "59519517325d529f23520dab21eabcada80dae196c0462663f06bf2752cdf2f2",
+      "scripts/test-support-owner-mcp-bridge-guards.mjs": "a209d7f45f78f67da6ba4c309cc1654b6713aadfa0d6b30c7cc1972699ca7de5",
+      "lib/support/worker.js": "5ef0e9abe9534841e16e5bcf1a60601882fed5d94a57e621ce7350690cdd2589",
+      "lib/technician/execution.js": "941dab6988664ed146bc20bb72c889461310c93e1c3dbd2b4218139b5f25a8b0",
+      "lib/technician/personal-commands.js": "76d4ea7147f95bd05a102556469449f41b3cc7f9190f05d2ef422966967425fd",
+      "lib/support/job-store.js": "becd1d44ecdfa47cef689eccd09808983b93032993d11728b37c79a1e1f027fb",
+      "tests/sql/support-baseline.sql": "5f2df1d30c38647b12e4efaf5eb378548fddf77949b9d8aa91d6b0a7caaa8e47",
+      "supabase/migrations/20261202230516_support_technician_loop.sql": "f98cd090713ad9199b24d51740f38a6a209bccd95adb9b2ba583f37a89700cd6",
+      "supabase/migrations/20261203003751_support_operation_reconciliation.sql": "62ef03bd79a5285c1b1f793577dabcba1fe996f98de3b531685a66a5626827e5"
+    }
+  },
+  "target": {
+    "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+    "fixtureHomeRelativePath": "kocre-qa/managed-config.json",
+    "approvedBytes": 50,
+    "approvedSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+    "sameContentWrites": true
+  },
+  "transport": {
+    "mode": "owner-mcp-bridge",
+    "productionApplicationTransportChanged": false,
+    "scopedServiceAdmissionRequalified": false,
+    "productionHttpAdapterQualified": false,
+    "httpWriteSubmissions": null,
+    "rawMcpEnvelopesRetainedPrivately": true
+  },
+  "execution": {
+    "database": "Fresh disposable PostgreSQL 17.6 for each case; exact project baseline and migrations",
+    "observedNativeServer": "PostgreSQL 17.6 on x86_64-apple-darwin23.6.0, compiled by Apple clang version 16.0.0 (clang-1600.0.26.6), 64-bit",
+    "productionDatabaseAccess": false,
+    "hostedMigrationAppliedDuringCanaries": false,
+    "normalLeaseSeconds": 300,
+    "crashLeaseSeconds": 15,
+    "crashLeaseShortenedAfterRealAcknowledgement": true,
+    "requestDeadlineSeconds": 120
+  },
+  "otherQualification": {
+    "applicationChecks": 335,
+    "nativeSqlGroups": 39,
+    "syntheticBridgeGuardChecks": 29,
+    "guardedMigrationWrapperGroups": 9,
+    "optimizedProductionBuild": "pass",
+    "countsAreSeparateEvidenceSets": true
+  },
+  "limits": [
+    "Explicit operation-boundary canaries, not natural-language diagnosis",
+    "All four writes used the same already-approved healthy 50-byte file contents",
+    "Actual local child SIGKILL, not Vercel host termination or endpoint reboot",
+    "Owner MCP connection; scoped HTTP service admission and production HTTP adapter outside this mode",
+    "No hosted customer data, fleet, Windows, onboarding, monitoring, or general application repair qualification"
+  ],
+  "aggregate": {
+    "passedCases": 4,
+    "independentlyAuditedNativeFixtureWrites": 4,
+    "expectedWritesPerCase": 1,
+    "extraNativeWritesObserved": 0,
+    "allIndependentReadsMatched": true,
+    "allLocalActiveJobs": 0,
+    "allLocalUnresolvedMutations": 0
+  },
+  "cases": [
+    {
+      "scenario": "lost_response",
+      "runId": "5b6129ec-f5f6-456d-b7b0-b0fc8e43fc8d",
+      "startedAt": "2026-12-03T01:04:51.179Z",
+      "finishedAt": "2026-12-03T01:06:45.449Z",
+      "outcome": "pass",
+      "privateEvidence": {
+        "report": "interruption-recovery-owner-lost-response/5b6129ec-f5f6-456d-b7b0-b0fc8e43fc8d-report.json",
+        "transport": "interruption-recovery-owner-lost-response/5b6129ec-f5f6-456d-b7b0-b0fc8e43fc8d-transport.jsonl",
+        "independentAudit": "interruption-recovery-owner-lost-response/5b6129ec-f5f6-456d-b7b0-b0fc8e43fc8d-independent-audit.json",
+        "root": "Owner QA directory; raw catalogs/receipts remain private"
+      },
+      "identities": {
+        "conversationId": "e3814d7c-d25d-43da-865e-1900b6ab9d6a",
+        "ticketId": "d383e724-9c6c-4eec-8d94-831e16b0769f",
+        "originalJobId": "1cdd0c85-4798-4b79-be4f-e15fe6d2ad34",
+        "originalOperationId": "95c0fb0a-cd11-4452-b3e1-e3d626edebe7",
+        "nativeRequestId": "632f0e42-4d3e-491b-a9b1-79d25e0bd946",
+        "nativeOperationId": "kocre-1cdd0c85-4798-4b79-be4f-e15fe6d2ad34-managed-file-restore-v1",
+        "finalJobId": "1cdd0c85-4798-4b79-be4f-e15fe6d2ad34"
+      },
+      "recovery": {
+        "stateBeforeRecovery": "unknown",
+        "originalFence": 1,
+        "finalFence": 1,
+        "resultCode": "MANAGED_FILE_RESTORED",
+        "originalOperationState": "completed",
+        "receiptRequestIds": [
+          "632f0e42-4d3e-491b-a9b1-79d25e0bd946"
+        ]
+      },
+      "transportCounts": {
+        "bridgeWriteRequests": 1,
+        "returnedWriteMcpResults": 1,
+        "httpWriteSubmissions": null
+      },
+      "independentVerification": {
+        "operationId": "0cd4e763-322f-4e3e-8092-3e4925a637f5",
+        "jobId": "1cdd0c85-4798-4b79-be4f-e15fe6d2ad34",
+        "requestId": "384e7376-5b8f-43f6-9e9f-1825c5aa96f0",
+        "bytes": 50,
+        "method": "independent_file_readback",
+        "sha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+        "matched": true,
+        "verified": true,
+        "observedAt": "2026-12-03T01:06:28.558Z",
+        "recordedAt": "2026-12-03T01:06:28.600Z",
+        "expectedBytes": 50,
+        "expectedSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18"
+      },
+      "nativeAudit": {
+        "capturedAt": "2026-12-03T01:09:32.900Z",
+        "coverageStartsAt": "2026-12-02T23:48:01.227Z",
+        "coverageEndsAt": "2026-12-03T01:09:30.680Z",
+        "fullScenarioCovered": true,
+        "fixtureWriteCount": 1,
+        "write": {
+          "at": "2026-12-03T01:05:33.059Z",
+          "ok": true,
+          "tool": "filesystem.write",
+          "operationId": "kocre-1cdd0c85-4798-4b79-be4f-e15fe6d2ad34-managed-file-restore-v1",
+          "approvedContentSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+          "approvedContentCharacters": 50
+        }
+      },
+      "separateOwnerRead": {
+        "requestId": "15d7df8d-e94d-4318-a6c0-13577c6efac9",
+        "state": "completed",
+        "bytes": 50,
+        "sha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+        "truncated": false
+      },
+      "final": {
+        "ticketStatus": "resolved",
+        "controlMode": "ai",
+        "localActiveJobs": 0,
+        "localUnresolvedMutations": 0
+      }
+    },
+    {
+      "scenario": "child_crash",
+      "runId": "e4f84faf-d30a-4575-a649-4b420ddfe68c",
+      "startedAt": "2026-12-03T01:10:55.636Z",
+      "finishedAt": "2026-12-03T01:13:40.157Z",
+      "outcome": "pass",
+      "privateEvidence": {
+        "report": "interruption-recovery-owner-child-crash/e4f84faf-d30a-4575-a649-4b420ddfe68c-report.json",
+        "transport": "interruption-recovery-owner-child-crash/e4f84faf-d30a-4575-a649-4b420ddfe68c-transport.jsonl",
+        "independentAudit": "interruption-recovery-owner-child-crash/e4f84faf-d30a-4575-a649-4b420ddfe68c-independent-audit.json",
+        "root": "Owner QA directory; raw catalogs/receipts remain private"
+      },
+      "identities": {
+        "conversationId": "0a0172ce-394d-46df-9cc9-2b18a1c53139",
+        "ticketId": "7bc61ba0-46e0-4a15-ab15-07626a79864c",
+        "originalJobId": "1252c5d6-10e0-4f0c-b42f-474c58012c29",
+        "originalOperationId": "c2149d26-b836-4467-a205-b41e2caf53eb",
+        "nativeRequestId": "0a6d989c-1331-489f-9c2c-22eef0737bae",
+        "nativeOperationId": "kocre-1252c5d6-10e0-4f0c-b42f-474c58012c29-managed-file-restore-v1",
+        "finalJobId": "1252c5d6-10e0-4f0c-b42f-474c58012c29"
+      },
+      "recovery": {
+        "stateBeforeRecovery": "dispatched",
+        "originalFence": 1,
+        "finalFence": 2,
+        "resultCode": "MANAGED_FILE_RESTORED",
+        "originalOperationState": "completed",
+        "receiptRequestIds": [
+          "0a6d989c-1331-489f-9c2c-22eef0737bae"
+        ],
+        "child": {
+          "signal": "SIGKILL",
+          "exitCode": null,
+          "hardCrash": true
+        },
+        "preExpiryClaimRejected": true
+      },
+      "transportCounts": {
+        "bridgeWriteRequests": 1,
+        "returnedWriteMcpResults": 1,
+        "httpWriteSubmissions": null
+      },
+      "independentVerification": {
+        "operationId": "26cda00e-7211-4ba0-8140-dbf39b6d1b73",
+        "jobId": "1252c5d6-10e0-4f0c-b42f-474c58012c29",
+        "requestId": "4f00f88a-6809-4373-9350-51862180753e",
+        "bytes": 50,
+        "method": "independent_file_readback",
+        "sha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+        "matched": true,
+        "verified": true,
+        "observedAt": "2026-12-03T01:13:16.981Z",
+        "recordedAt": "2026-12-03T01:13:17.028Z",
+        "expectedBytes": 50,
+        "expectedSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18"
+      },
+      "nativeAudit": {
+        "capturedAt": "2026-12-03T01:14:24.835Z",
+        "coverageStartsAt": "2026-12-03T00:20:23.805Z",
+        "coverageEndsAt": "2026-12-03T01:13:42.313Z",
+        "fullScenarioCovered": true,
+        "fixtureWriteCount": 1,
+        "write": {
+          "at": "2026-12-03T01:11:41.199Z",
+          "ok": true,
+          "tool": "filesystem.write",
+          "operationId": "kocre-1252c5d6-10e0-4f0c-b42f-474c58012c29-managed-file-restore-v1",
+          "approvedContentSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+          "approvedContentCharacters": 50
+        }
+      },
+      "separateOwnerRead": {
+        "requestId": "af750877-05b6-4fe5-b417-084343442ddc",
+        "state": "completed",
+        "bytes": 50,
+        "sha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+        "truncated": false
+      },
+      "final": {
+        "ticketStatus": "resolved",
+        "controlMode": "ai",
+        "localActiveJobs": 0,
+        "localUnresolvedMutations": 0
+      }
+    },
+    {
+      "scenario": "verification_unavailable",
+      "runId": "78456e17-37d3-41e3-b9e6-03e48024e0a0",
+      "startedAt": "2026-12-03T01:14:38.673Z",
+      "finishedAt": "2026-12-03T01:18:20.117Z",
+      "outcome": "pass",
+      "privateEvidence": {
+        "report": "interruption-recovery-owner-verification-unavailable/78456e17-37d3-41e3-b9e6-03e48024e0a0-report.json",
+        "transport": "interruption-recovery-owner-verification-unavailable/78456e17-37d3-41e3-b9e6-03e48024e0a0-transport.jsonl",
+        "independentAudit": "interruption-recovery-owner-verification-unavailable/78456e17-37d3-41e3-b9e6-03e48024e0a0-independent-audit.json",
+        "root": "Owner QA directory; raw catalogs/receipts remain private"
+      },
+      "identities": {
+        "conversationId": "0a2df53c-b9d7-4e85-822b-48675b63a619",
+        "ticketId": "b64c80d3-0346-4334-89e6-1b0117bb1162",
+        "originalJobId": "a68627fe-3fe7-40d2-a763-a4d30f99e146",
+        "originalOperationId": "e09b14bd-9667-4283-a1b4-e0e82676770c",
+        "nativeRequestId": "dea27b06-d5cd-4120-a0d3-f7aae8f8af3a",
+        "nativeOperationId": "kocre-a68627fe-3fe7-40d2-a763-a4d30f99e146-managed-file-restore-v1",
+        "finalJobId": "a68627fe-3fe7-40d2-a763-a4d30f99e146"
+      },
+      "recovery": {
+        "stateBeforeRecovery": "completed",
+        "originalFence": 1,
+        "finalFence": 2,
+        "resultCode": "MANAGED_FILE_RESTORED",
+        "originalOperationState": "completed",
+        "receiptRequestIds": [],
+        "withheldVerification": {
+          "resultCode": "PC_TRANSPORT_UNAVAILABLE",
+          "resolved": false,
+          "ticketStatus": "open",
+          "blockedRequestIds": [
+            "0597812d-fe13-4d3d-8ff6-a4fa7bed0888"
+          ]
+        }
+      },
+      "transportCounts": {
+        "bridgeWriteRequests": 1,
+        "returnedWriteMcpResults": 1,
+        "httpWriteSubmissions": null
+      },
+      "independentVerification": {
+        "operationId": "0e8e2c8c-112e-45e7-8318-56c34f881cf3",
+        "jobId": "a68627fe-3fe7-40d2-a763-a4d30f99e146",
+        "requestId": "2a864503-a6c1-499a-b331-134b1f62b55e",
+        "bytes": 50,
+        "method": "independent_file_readback",
+        "sha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+        "matched": true,
+        "verified": true,
+        "observedAt": "2026-12-03T01:18:15.372Z",
+        "recordedAt": "2026-12-03T01:18:15.413Z",
+        "expectedBytes": 50,
+        "expectedSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18"
+      },
+      "nativeAudit": {
+        "capturedAt": "2026-12-03T01:18:33.611Z",
+        "coverageStartsAt": "2026-12-03T00:26:07.509Z",
+        "coverageEndsAt": "2026-12-03T01:18:31.493Z",
+        "fullScenarioCovered": true,
+        "fixtureWriteCount": 1,
+        "write": {
+          "at": "2026-12-03T01:15:48.385Z",
+          "ok": true,
+          "tool": "filesystem.write",
+          "operationId": "kocre-a68627fe-3fe7-40d2-a763-a4d30f99e146-managed-file-restore-v1",
+          "approvedContentSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+          "approvedContentCharacters": 50
+        }
+      },
+      "separateOwnerRead": {
+        "requestId": "70ad7093-b3a1-47b5-a995-f8b5f1ac6c9b",
+        "state": "completed",
+        "bytes": 50,
+        "sha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+        "truncated": false
+      },
+      "final": {
+        "ticketStatus": "resolved",
+        "controlMode": "ai",
+        "localActiveJobs": 0,
+        "localUnresolvedMutations": 0
+      }
+    },
+    {
+      "scenario": "human_takeover",
+      "runId": "4d321d40-f9f9-42bd-88b9-46bb2abbae20",
+      "startedAt": "2026-12-03T01:18:46.785Z",
+      "finishedAt": "2026-12-03T01:23:28.930Z",
+      "outcome": "pass",
+      "privateEvidence": {
+        "report": "interruption-recovery-owner-human-takeover/4d321d40-f9f9-42bd-88b9-46bb2abbae20-report.json",
+        "transport": "interruption-recovery-owner-human-takeover/4d321d40-f9f9-42bd-88b9-46bb2abbae20-transport.jsonl",
+        "independentAudit": "interruption-recovery-owner-human-takeover/4d321d40-f9f9-42bd-88b9-46bb2abbae20-independent-audit.json",
+        "root": "Owner QA directory; raw catalogs/receipts remain private"
+      },
+      "identities": {
+        "conversationId": "7acf52f1-3397-43f0-ad0f-b6a918744fd1",
+        "ticketId": "e13f4b56-5bd6-471c-b2b4-855be3a3e42a",
+        "originalJobId": "9aca334f-2572-495f-a640-9b3d2b3bb7e6",
+        "originalOperationId": "d65edf29-980f-4fa5-b5d8-70a9b6c9788d",
+        "nativeRequestId": "c1bcca30-ef1d-4345-b7f6-e3a755e2791a",
+        "nativeOperationId": "kocre-9aca334f-2572-495f-a640-9b3d2b3bb7e6-managed-file-restore-v1",
+        "finalJobId": "784fac07-ecbd-40ad-8517-cfe797a6c0dc"
+      },
+      "recovery": {
+        "stateBeforeRecovery": "unknown",
+        "originalFence": 1,
+        "finalFence": 1,
+        "resultCode": "MANAGED_FILE_ALREADY_CORRECT",
+        "originalOperationState": "completed",
+        "receiptRequestIds": [
+          "c1bcca30-ef1d-4345-b7f6-e3a755e2791a"
+        ],
+        "humanTakeover": {
+          "oldJobStatePreserved": "cancelled",
+          "newJobId": "784fac07-ecbd-40ad-8517-cfe797a6c0dc",
+          "stalePublicationRejected": true,
+          "originalOperationReconciled": true
+        },
+        "sameClaimRecoveryAssertion": "Passed by the source-hashed harness; new job attempts=1"
+      },
+      "transportCounts": {
+        "bridgeWriteRequests": 1,
+        "returnedWriteMcpResults": 1,
+        "httpWriteSubmissions": null
+      },
+      "independentVerification": {
+        "operationId": "d61e5b5d-2446-4a56-abc4-b5e9fae22ae7",
+        "jobId": "784fac07-ecbd-40ad-8517-cfe797a6c0dc",
+        "requestId": "246b4c52-c639-463d-9962-86f928353491",
+        "bytes": 50,
+        "method": "independent_file_readback",
+        "sha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+        "matched": true,
+        "verified": true,
+        "observedAt": "2026-12-03T01:23:18.111Z",
+        "recordedAt": "2026-12-03T01:23:18.157Z",
+        "expectedBytes": 50,
+        "expectedSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18"
+      },
+      "nativeAudit": {
+        "capturedAt": "2026-12-03T01:23:47.587Z",
+        "coverageStartsAt": "2026-12-03T00:34:19.203Z",
+        "coverageEndsAt": "2026-12-03T01:23:40.341Z",
+        "fullScenarioCovered": true,
+        "fixtureWriteCount": 1,
+        "write": {
+          "at": "2026-12-03T01:20:45.057Z",
+          "ok": true,
+          "tool": "filesystem.write",
+          "operationId": "kocre-9aca334f-2572-495f-a640-9b3d2b3bb7e6-managed-file-restore-v1",
+          "approvedContentSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+          "approvedContentCharacters": 50
+        }
+      },
+      "separateOwnerRead": {
+        "requestId": "cfdce675-e141-423b-8c92-cd15d85c851f",
+        "state": "completed",
+        "bytes": 50,
+        "sha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+        "truncated": false
+      },
+      "final": {
+        "ticketStatus": "resolved",
+        "controlMode": "ai",
+        "localActiveJobs": 0,
+        "localUnresolvedMutations": 0
+      }
+    }
+  ],
+  "releaseCheckpoints": {
+    "qualificationCompletedAt": "2026-12-03T01:23:47.587Z",
+    "hostedDatabase": {
+      "status": "PASS",
+      "applied": true,
+      "verifiedAt": "2026-12-03T01:28:42.154Z",
+      "evidence": "SUPPORT_RECOVERY_DATABASE_RELEASE.json",
+      "projectRef": "ibmdgjfhuxlxmyejqqdx",
+      "migrationSourceSha256": "62ef03bd79a5285c1b1f793577dabcba1fe996f98de3b531685a66a5626827e5",
+      "runtimeFunctionBodySha256": "848179aa02fd6e9af05fc77c20fd27f72f02fe5c99690166165d6506de7b2177",
+      "priorMigrationSourceUnchanged": true,
+      "activeJobsAfter": 0,
+      "unresolvedMutationsAfter": 0,
+      "securityAdvisorsUnchanged": true,
+      "securityAdvisorCount": 67,
+      "postgrestSchemaReloadRequested": true
+    },
+    "application": {
+      "status": "pending at the database release checkpoint",
+      "asOf": "2026-12-03T01:28:42.154Z",
+      "laterRollout": "Recorded separately; this is a timestamped qualification and database-release snapshot"
+    }
+  }
+}

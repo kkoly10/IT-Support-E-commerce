@@ -37,7 +37,7 @@ Third-party licenses, endpoint-security subscriptions, backup storage, cloud-pro
 - Helpdesk and ordinary IT administration.
 - Endpoint inventory, telemetry and remote control.
 - Windows/Mac command execution and remediation through Personal Commands.
-- Mesh-backed remote sessions.
+- Native interactive remote sessions where the enrolled endpoint and verified service scope permit them.
 - Patch/update orchestration and health checks.
 - Runbooks, verification and activity evidence.
 - DigitalOcean/cloud administration.
@@ -80,9 +80,13 @@ Personal Commands is the long-term Kocre control plane. Its job is to evolve fro
 
 ## Current product state
 
-The repository already contains meaningful reusable foundations: authentication, organizations/workspaces, contacts, onboarding, agreements, documents, access requests, tickets, service requests, settings and monitoring-related components.
+The [December 2, 2026 release](techdesk-pro/docs/ATLAS_TECHNICIAN_RELEASE_2026-12-02.md) established the bounded Atlas support and technician loop in production. Atlas preserves organization-shared conversations, promotes clear support issues into real tickets, and supports human handoff, customer confirmation and same-ticket reopening. Durable Supabase jobs, operation receipts and a scheduled Vercel worker connect authorized work to Personal Commands.
 
-The major unfinished MSP areas are the activated-client dashboard, device/provider execution inside the portal, fleet telemetry, service entitlements, billing actions, customer reporting, backup-provider wiring, security-provider incident flow and the full ticket → AI → remediation → verification loop.
+Real qualification covers **one explicitly authorized QA Mac**, health observations, and restoration of **one exact managed configuration file**. The hosted repair used one approved write and a separate fresh read before resolving its ticket. Scheduled health checks reported observations without claiming a repair. The restricted service credential grants no shell, remote UI, enrollment, fleet administration or arbitrary file contents. See the release record for the actual deployments, evidence and limits.
+
+The current development branch adds receipt-only recovery when a terminal predecessor job leaves an uncertain device operation. Its [recovery qualification record](techdesk-pro/docs/ATLAS_RECOVERY_RELEASE_2026-12-02.md) documents 335 application checks, 39 native PostgreSQL groups and four live boundary canaries on the same Mac, each independently audited as one native write followed by fresh readback. These cases used a test-only owner MCP connection and disposable local PostgreSQL; they do not requalify scoped HTTP admission, Vercel host termination or endpoint reboot. The hosted migration was verified at `2026-12-03T01:28:42.154Z`; application deployment was still pending at that release checkpoint. The [database release evidence](techdesk-pro/docs/SUPPORT_RECOVERY_DATABASE_RELEASE.json) records the installed source, role grants and preserved state. The [implementation contract](docs/ATLAS_TECHNICIAN_IMPLEMENTATION.md) and [SQL contract](techdesk-pro/docs/SUPPORT_SQL_CONTRACT.md) distinguish source qualification from hosted release.
+
+The repository also contains authentication, organizations/workspaces, contacts, onboarding, agreements, documents, access requests, service requests, settings and monitoring-related foundations. Remaining acceptance work includes fleet reliability across Windows and Mac, real application repairs, reboot/reconnect behavior, new-customer agent distribution and enrollment, commercial onboarding and service entitlement flows, monitoring incident deduplication, customer reporting, billing actions, backup-provider wiring and security-provider incident flow. A bounded real repair does not establish readiness for those broader services.
 
 Do not confuse an existing page with a finished service. The product should represent every feature as one of:
 
@@ -93,11 +97,9 @@ Do not confuse an existing page with a finished service. The product should repr
 - **Provider/stale/error state with a truthful explanation**
 - **Historical record after service ends**
 
-## Temporary RMM bridge
+## Retired infrastructure
 
-Tactical RMM may be used tactically while Personal Commands grows into the long-term RMM/NOC layer. Its purpose would be to provide commodity monitoring, patching, inventory and alerting sooner—not to replace Personal Commands as the AI/control architecture.
-
-Avoid unnecessary duplicate agents or overlapping remote-control ownership. If Tactical RMM is activated, deliberately choose whether it should run without its Mesh component or integrate with the existing Mesh architecture.
+The former Mesh and Tactical servers are retired. They are not prerequisites for the customer workflow, enrollment or technician execution. Historical integration fields and pages do not establish that those services are available. Personal Commands remains the endpoint provider; future monitoring providers feed the same durable event and job layer after their own qualification.
 
 ## Product discipline
 
