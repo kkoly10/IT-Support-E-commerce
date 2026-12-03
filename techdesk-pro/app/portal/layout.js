@@ -14,6 +14,7 @@ const supabase = createClient()
 const SUPPORT_NAV = [
   { label: 'Atlas & Support', href: '/portal/atlas', icon: '🧠' },
   { label: 'Support Requests', href: '/portal/tickets', icon: '🎫' },
+  { label: 'Computers', href: '/portal/computers', icon: '💻' },
 ]
 
 const ACTIVE_NAV = [
@@ -35,6 +36,7 @@ const ACTIVE_NAV = [
 const BREADCRUMB_LABELS = {
   portal: 'Client Portal',
   tickets: 'Support Requests',
+  computers: 'Computers',
   dashboard: 'Overview',
   services: 'Services',
   activation: 'Offer & Activation',

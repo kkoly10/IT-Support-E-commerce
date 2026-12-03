@@ -145,7 +145,14 @@ export default function PortalOnboardingPage() {
 
   // A newly accepted service uses tier-specific evidence, not the legacy
   // universal readiness percentage and unrelated document requirements.
-  if (org?.client_status === 'onboarding' && activationOrder) return <ClientActivationPage />
+  if (org?.client_status === 'onboarding' && activationOrder) return <>
+    <div className="dashboard-section" style={{ marginBottom: 20 }}>
+      <div className="dashboard-section-header"><h2>Computer setup</h2></div>
+      <p style={{ color: 'var(--ink-muted)', lineHeight: 1.7, marginBottom: 12 }}>Add the computers included in your agreed service and follow their assisted setup before activation.</p>
+      <Link href="/portal/computers" style={{ color: 'var(--teal)', fontWeight: 600 }}>Open your computers →</Link>
+    </div>
+    <ClientActivationPage />
+  </>
 
   if (org?.client_status === 'lead') {
     const requestedSelection = org?.discovery_profile?.service_selection || null
@@ -190,6 +197,7 @@ export default function PortalOnboardingPage() {
         <div className="dashboard-actions">
           <Link href="/portal/services" className="action-card"><span className="action-icon">🧩</span>{requestedSelection ? 'Review service request' : 'Choose a service'}</Link>
           <Link href="/portal/settings" className="action-card"><span className="action-icon">🏢</span>Company details</Link>
+          <Link href="/portal/computers" className="action-card"><span className="action-icon">💻</span>Your computers</Link>
           <a href="mailto:hello@kocreit.com?subject=Kocre%20service%20request" className="action-card"><span className="action-icon">✉️</span>Ask Kocre a question</a>
         </div>
       </div>
@@ -348,6 +356,9 @@ export default function PortalOnboardingPage() {
         </div>
 
         <div className="dashboard-actions" style={{ marginTop: 16 }}>
+          <Link href="/portal/computers" className="action-card">
+            <span className="action-icon">💻</span>Arrange computer setup
+          </Link>
           <Link href="/portal/agreements" className="action-card">
             <span className="action-icon">✍️</span>Review &amp; sign agreements
           </Link>

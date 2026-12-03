@@ -13,6 +13,9 @@ export default function NewTicketPage() {
   const [category, setCategory] = useState('')
   const [priority, setPriority] = useState('medium')
   const [platform, setPlatform] = useState('')
+  const [deviceId, setDeviceId] = useState('')
+  const [computers, setComputers] = useState([])
+  const [computerError, setComputerError] = useState(null)
   const [files, setFiles] = useState([])
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -30,7 +33,7 @@ export default function NewTicketPage() {
         path: '/api/support/tickets',
         payload: {
           title: fields.title.trim(), description: fields.description.trim(), category: fields.category,
-          priority: fields.priority, platform: fields.platform, deviceId: null,
+          priority: fields.priority, platform: fields.platform, deviceId: fields.device_id || null,
         },
         validateReceipt: receipt => Boolean(receipt.ticket?.id && receipt.conversation?.id),
         signal: AbortSignal.timeout(30000),
@@ -103,16 +106,33 @@ export default function NewTicketPage() {
   useEffect(() => {
     if (!userId) return
     const saved = readSupportState(supportStorage(), `kocre:support:${userId}:ticket-form`)
-    if (!saved?.payload) return
-    const fields = saved.payload
-    setTitle(fields.title || ''); setDescription(fields.description || '')
-    setCategory(fields.category || 'helpdesk'); setPriority(fields.priority || 'medium'); setPlatform(fields.platform || '')
-    setPendingDelivery(true)
+    if (saved?.payload) {
+      const fields = saved.payload
+      setTitle(fields.title || ''); setDescription(fields.description || '')
+      setCategory(fields.category || 'helpdesk'); setPriority(fields.priority || 'medium'); setPlatform(fields.platform || '')
+      setDeviceId(fields.deviceId || '')
+      setPendingDelivery(true)
+    }
+    let cancelled = false
+    const selected = saved?.payload ? (saved.payload.deviceId || '') : (new URL(window.location.href).searchParams.get('deviceId') || '')
+    if (selected) setDeviceId(selected)
+    fetch('/api/computers', { cache: 'no-store', signal: AbortSignal.timeout(15000) })
+      .then(async response => {
+        const data = await response.json()
+        if (!response.ok || !Array.isArray(data.computers)) throw new Error('Computer list unavailable')
+        if (cancelled) return
+        const available = data.computers.filter(computer => computer.status === 'verified')
+        setComputers(available)
+        if (selected && !available.some(computer => computer.deviceId === selected) && !saved?.payload) setComputerError('This computer is no longer available. Choose a computer or select a general support request.')
+      })
+      .catch(() => { if (!cancelled) setComputerError('The computer list could not be loaded. Refresh to try again, or choose a general support request.') })
+    return () => { cancelled = true }
   }, [userId])
 
   async function handleSubmit(e) {
     e.preventDefault()
     if (loading || savedTicketId) return
+    if (computerError && deviceId && !pendingDelivery) return
     if (!title.trim() || !description.trim() || !category) return
     if (!userId || !orgId) {
       setError('Please wait a moment while your account context loads, then retry.')
@@ -131,6 +151,7 @@ export default function NewTicketPage() {
           category: normalizeRequestCategory(category),
           priority,
           platform: platform || null,
+          device_id: deviceId || null,
           organization_id: orgId,
           created_by: userId,
         },
@@ -211,6 +232,16 @@ export default function NewTicketPage() {
             The previous submission is awaiting confirmation. Retry safely below; the same request ID will be used. If you reloaded, select any attachments again before retrying.
           </p>}
           <fieldset disabled={loading || pendingDelivery || Boolean(savedTicketId)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+          <div className="form-group">
+            <label htmlFor="computer">Computer (optional)</label>
+            <select id="computer" value={deviceId} onChange={event => { setDeviceId(event.target.value); setComputerError(null) }}>
+              <option value="">General support request</option>
+              {deviceId && !computers.some(computer => computer.deviceId === deviceId) && <option value={deviceId} disabled>Selected computer — checking availability</option>}
+              {computers.map(computer => <option key={computer.deviceId} value={computer.deviceId}>{computer.name}</option>)}
+            </select>
+            {computerError && <p role="alert" style={{ color: '#9c381f', fontSize: '.83rem', marginTop: 6 }}>{computerError}</p>}
+            <p style={{ color: 'var(--ink-muted)', fontSize: '.8rem', marginTop: 6 }}>Choose the computer this request is about, or <a href="/portal/computers">set up a computer</a>.</p>
+          </div>
           <div className="form-group">
             <label htmlFor="title">Title *</label>
             <input
