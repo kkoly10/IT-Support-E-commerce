@@ -1,0 +1,341 @@
+{
+  "baseline": "3321a9041fa279f6ba2d92774f1b5038639af933",
+  "migration": {
+    "at": "2026-12-03T05:03:34.172Z",
+    "project": "ibmdgjfhuxlxmyejqqdx",
+    "wrapperSha256": "f602f007de0dcc79e622a2f0450f9c72ddbd4e2a97bce87c1057ca46613deacf",
+    "result": [
+      {
+        "computer_release": {
+          "name": "customer_computer_enrollment",
+          "schemaApplied": true,
+          "sourceSha256": "0818b1ff7d9c92edc5a07a4262c8490d0100284260d0f54e0a5cb45652171bf8",
+          "statementCount": 1,
+          "version": "20261203043755"
+        }
+      }
+    ]
+  },
+  "databaseReadback": {
+    "at": "2026-12-03T05:04:17.389Z",
+    "state": [
+      {
+        "active_jobs": 0,
+        "anonymous_device_read": false,
+        "enrollment_count": 0,
+        "functions": [
+          {
+            "anonymous_execute": false,
+            "config": [
+              "search_path=\"\""
+            ],
+            "definer": false,
+            "member_execute": false,
+            "name": "computer_disconnect",
+            "service_execute": true
+          },
+          {
+            "anonymous_execute": false,
+            "config": [
+              "search_path=\"\""
+            ],
+            "definer": false,
+            "member_execute": false,
+            "name": "computer_register",
+            "service_execute": true
+          },
+          {
+            "anonymous_execute": false,
+            "config": [
+              "search_path=\"\""
+            ],
+            "definer": false,
+            "member_execute": false,
+            "name": "computer_verify",
+            "service_execute": true
+          }
+        ],
+        "member_device_read": true,
+        "member_device_write": false,
+        "member_enrollment_access": false,
+        "unresolved_operations": 0
+      }
+    ],
+    "security": {
+      "before": 67,
+      "after": 66,
+      "newFindings": 0,
+      "removedFindings": 1,
+      "addedNames": [],
+      "removedNames": [
+        "pg_graphql_anon_table_exposed"
+      ]
+    }
+  },
+  "liveAdoption": {
+    "completedAt": "2026-12-03T05:07:40.766Z",
+    "evidence": {
+      "principal": "owner_mcp_operator_observation",
+      "databaseRole": "service_role via verified existing postgres SET membership",
+      "method": "assisted existing-device adoption; not a fresh installer or authenticated hosted-browser trial",
+      "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+      "platform": "darwin",
+      "status": "online",
+      "catalogSource": "DEVICE_ANNOUNCEMENT",
+      "observedAt": "2026-12-03T05:07:31.590Z"
+    },
+    "result": [
+      {
+        "approved_runbooks": [
+          "health_diagnostics",
+          "managed_file_restore"
+        ],
+        "basis": "operator",
+        "binding_id": "d6861af7-b6d2-43f5-bcf7-59444bde7d95",
+        "client_status": "lead",
+        "device_id": "04563824-cbaf-4630-bdec-9baef3c1a4e8",
+        "expires_at": "2026-12-09 23:32:19+00",
+        "id": "1f8d9a55-7bdf-4cc7-87e6-2d45692c18e0",
+        "name": "QA Mac - customer simulation",
+        "observed_at": "2026-12-03 05:07:31.59+00",
+        "organization": "Comlan Test Co",
+        "organization_id": "fae678eb-7ba1-4fd1-b8a0-bcb60df23c5c",
+        "platform": "darwin",
+        "status": "verified",
+        "support_ready": false,
+        "verified_at": "2026-12-03 05:07:40.697344+00",
+        "verified_hostname": null
+      }
+    ],
+    "existingIdentityReused": true,
+    "newSoftwareInstalled": false,
+    "commercialStateUnchanged": true,
+    "executionBindingUnchanged": true
+  },
+  "browser": {
+    "synthetic": true,
+    "productionRequests": false,
+    "completedAt": "2026-12-03T05:08:46.859Z",
+    "checks": [
+      {
+        "name": "customer uncertain registration survives reload with the original locked form",
+        "passed": true
+      },
+      {
+        "name": "saved enrollment stays private to its viewer and replays exactly once",
+        "passed": true
+      },
+      {
+        "name": "lead sees an honest empty state and accepted-offer gate",
+        "passed": true
+      },
+      {
+        "name": "verified internal QA computer links to the exact selected support target",
+        "passed": true
+      },
+      {
+        "name": "offline status is separate from support scope and disconnect states its in-flight limit",
+        "passed": true
+      },
+      {
+        "name": "customer computer inventory fits a 390px phone viewport",
+        "passed": true
+      },
+      {
+        "name": "staff verifies an exact platform-matched endpoint without granting support authority",
+        "passed": true
+      },
+      {
+        "name": "staff registration preserves exact scope evidence and identifier across an interrupted response and reload",
+        "passed": true
+      },
+      {
+        "name": "staff phone navigation starts closed, opens usable links, and closes on Escape, close button, backdrop and navigation",
+        "passed": true
+      },
+      {
+        "name": "desktop retains visible navigation without covering the main content",
+        "passed": true
+      },
+      {
+        "name": "staff enrollment fits a 390px phone viewport with unobscured heading and form",
+        "passed": true
+      },
+      {
+        "name": "uncertain general ticket keeps its original null target despite a later device URL",
+        "passed": true
+      },
+      {
+        "name": "no direct database writes or browser runtime errors",
+        "passed": true
+      }
+    ],
+    "layoutEvidence": [
+      {
+        "label": "staff phone heading with navigation closed",
+        "x": 195,
+        "y": 87.3515625,
+        "inViewport": true,
+        "unobscured": true,
+        "target": {
+          "tag": "H1",
+          "id": ""
+        },
+        "hit": {
+          "tag": "H1",
+          "id": "",
+          "className": "admin-page-title"
+        }
+      },
+      {
+        "label": "staff phone organization selector with navigation closed",
+        "x": 195,
+        "y": 244.78125,
+        "inViewport": true,
+        "unobscured": true,
+        "target": {
+          "tag": "SELECT",
+          "id": "computer-organization"
+        },
+        "hit": {
+          "tag": "SELECT",
+          "id": "computer-organization",
+          "className": ""
+        }
+      },
+      {
+        "label": "staff phone Computers navigation link with menu open",
+        "x": 150,
+        "y": 274.09375,
+        "inViewport": true,
+        "unobscured": true,
+        "target": {
+          "tag": "A",
+          "id": ""
+        },
+        "hit": {
+          "tag": "A",
+          "id": "",
+          "className": "jsx-8caa022f35147ec1 admin-nav-item active"
+        }
+      },
+      {
+        "label": "staff phone heading after navigation",
+        "x": 195,
+        "y": 87.3515625,
+        "inViewport": true,
+        "unobscured": true,
+        "target": {
+          "tag": "H1",
+          "id": ""
+        },
+        "hit": {
+          "tag": "H1",
+          "id": "",
+          "className": "admin-page-title"
+        }
+      },
+      {
+        "label": "staff phone organization selector after navigation",
+        "x": 195,
+        "y": 244.78125,
+        "inViewport": true,
+        "unobscured": true,
+        "target": {
+          "tag": "SELECT",
+          "id": "computer-organization"
+        },
+        "hit": {
+          "tag": "SELECT",
+          "id": "computer-organization",
+          "className": ""
+        }
+      },
+      {
+        "label": "staff desktop heading beside permanent navigation",
+        "x": 585.1015625,
+        "y": 47.3515625,
+        "inViewport": true,
+        "unobscured": true,
+        "target": {
+          "tag": "H1",
+          "id": ""
+        },
+        "hit": {
+          "tag": "H1",
+          "id": "",
+          "className": "admin-page-title"
+        }
+      },
+      {
+        "label": "staff desktop organization selector beside permanent navigation",
+        "x": 741.6953125,
+        "y": 182.265625,
+        "inViewport": true,
+        "unobscured": true,
+        "target": {
+          "tag": "SELECT",
+          "id": "computer-organization"
+        },
+        "hit": {
+          "tag": "SELECT",
+          "id": "computer-organization",
+          "className": ""
+        }
+      },
+      {
+        "label": "final staff phone heading",
+        "x": 195,
+        "y": 87.3515625,
+        "inViewport": true,
+        "unobscured": true,
+        "target": {
+          "tag": "H1",
+          "id": ""
+        },
+        "hit": {
+          "tag": "H1",
+          "id": "",
+          "className": "admin-page-title"
+        }
+      },
+      {
+        "label": "final staff phone organization selector",
+        "x": 195,
+        "y": 244.78125,
+        "inViewport": true,
+        "unobscured": true,
+        "target": {
+          "tag": "SELECT",
+          "id": "computer-organization"
+        },
+        "hit": {
+          "tag": "SELECT",
+          "id": "computer-organization",
+          "className": ""
+        }
+      }
+    ],
+    "registrationWrites": 2,
+    "ticketWrites": 1,
+    "directDatabaseWrites": 0,
+    "pageErrors": [],
+    "blockedExternalOrigins": [
+      "https://fonts.googleapis.com"
+    ]
+  },
+  "limitations": [
+    "Browser qualification uses synthetic account and API fixtures; it is not an authenticated hosted-browser trial.",
+    "Live adoption used a verified operator observation and existing authorized database service-role membership.",
+    "The existing PC identity was reused; no fresh installation or broader device grant was tested."
+  ],
+  "sourceHashes": {
+    "app/admin/layout.js": "c2848dee2991eed3aa3a6c803d9941af9d42dd22188342ec6733338b21d5958e",
+    "app/admin/computers/page.js": "25cb22e04cd9072353bc5b903e8e4edb852ef6d03e25660ba0041b39fce82108",
+    "app/portal/computers/page.js": "dcf796b07b6e260a9006e3c709455f94ced44134a80bff5dc33d3402b9b0cf3e",
+    "app/portal/tickets/new/page.js": "a254ab3831021067e38656c46a763e7a2d2506b4f3f6911a0e928239b7236c88",
+    "lib/computer-enrollment.js": "b7af7c68b4c0487211c87579ca7b6936441f4bd536d4f25697cdf3d2844d7b1e",
+    "lib/computers-api.js": "1a1f9aef55631ca50491c6b3e57979cc55eb68579c30e8fb34c861c197f07b5c",
+    "supabase/migrations/20261203043755_customer_computer_enrollment.sql": "0818b1ff7d9c92edc5a07a4262c8490d0100284260d0f54e0a5cb45652171bf8"
+  }
+}
