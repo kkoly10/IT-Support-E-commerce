@@ -1,0 +1,309 @@
+{
+  "reportVersion": 1,
+  "recordedAt": "2026-12-02T23:52:25Z",
+  "qualification": "authenticated_preview_http",
+  "outcome": "pass",
+  "sourceSha": "341e4509c318686174e76569c267028357cc824c",
+  "previewOrigin": "https://it-support-e-commerce-gj94wzgfn-komlan-kouhikos-projects.vercel.app",
+  "authentication": {
+    "method": "Fresh Supabase signInWithPassword session with @supabase/ssr in-memory cookie adapter",
+    "emailConfirmed": true,
+    "sessionTokensPersisted": false,
+    "browserAutomationUsed": false,
+    "browserCookiesRead": false
+  },
+  "syntheticData": {
+    "marker": "[QA HTTP]",
+    "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+    "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+    "ticketNumber": 8,
+    "ticketLabel": "KIT-8",
+    "customerMessageId": "e1bbc1fb-bac7-41f6-90ef-2bf1d5740e79",
+    "clientMessageId": "4f4d75a5-e00c-4e9e-9ed7-25ec7d76abd5"
+  },
+  "responseCount": 25,
+  "allExpectedResponsesMatched": true,
+  "assertions": {
+    "anonymousAccessRejected": true,
+    "customerAdminAccessRejected": true,
+    "generalChatSavedWithoutTicket": true,
+    "originalMessagePersistedExactlyOnce": true,
+    "identicalMessageReplayReturnedSameMessage": true,
+    "changedReplayRejected": true,
+    "generalChatWorkerCompleted": true,
+    "explicitSupportPromotedOriginalConversation": true,
+    "repeatedSupportActionReturnedSameTicket": true,
+    "runningWorkChangedToHumanOwned": true,
+    "customerStaffControlRejected": true,
+    "confirmationResolvedSameTicket": true,
+    "stillBrokenReopenedSameTicket": true,
+    "stillBrokenPreservedHumanOwnership": true,
+    "finalConfirmationResolvedSameTicket": true,
+    "ticketAndHistoryReadsPreservedIdentity": true,
+    "laterReadShowedNoStaleAiReplyAfterTakeover": true
+  },
+  "finalState": {
+    "ticketStatus": "resolved",
+    "controlMode": "human",
+    "workState": "human_owned",
+    "revision": 12,
+    "publicMessageCount": 9,
+    "availableActions": [
+      "still_broken"
+    ],
+    "selectedDeviceId": null
+  },
+  "deviceExecution": {
+    "requested": false,
+    "restorationRequested": false
+  },
+  "observations": [
+    {
+      "severity": "minor",
+      "finding": "The resolved ticket retains the work summary 'This request is in the Kocre human support queue.' because human ownership is preserved.",
+      "scope": "Observed API projection on this source SHA; display correction is qualified separately."
+    }
+  ],
+  "responses": [
+    {
+      "step": "anonymous list denied",
+      "status": 401
+    },
+    {
+      "step": "authenticated list",
+      "status": 200
+    },
+    {
+      "step": "customer admin endpoint denied",
+      "status": 403,
+      "code": "forbidden"
+    },
+    {
+      "step": "save initial general conversation",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "controlMode": "ai",
+      "revision": 3,
+      "workState": "queued"
+    },
+    {
+      "step": "replay identical message identifier",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "controlMode": "ai",
+      "revision": 3,
+      "workState": "queued"
+    },
+    {
+      "step": "conflicting identifier rejected",
+      "status": 409,
+      "code": "request_conflict"
+    },
+    {
+      "step": "read durable saved history",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "controlMode": "ai",
+      "revision": 4,
+      "workState": "succeeded"
+    },
+    {
+      "step": "read conversation",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "controlMode": "ai",
+      "revision": 4,
+      "workState": "succeeded"
+    },
+    {
+      "step": "explicit chat ticket request: current revision",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "controlMode": "ai",
+      "revision": 4,
+      "workState": "succeeded"
+    },
+    {
+      "step": "explicit chat ticket request",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "open",
+      "controlMode": "ai",
+      "revision": 7,
+      "workState": "queued"
+    },
+    {
+      "step": "replay explicit support action",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "open",
+      "controlMode": "ai",
+      "revision": 7,
+      "workState": "queued"
+    },
+    {
+      "step": "human pause: current revision",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "open",
+      "controlMode": "ai",
+      "revision": 7,
+      "workState": "running"
+    },
+    {
+      "step": "human pause",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "open",
+      "controlMode": "human",
+      "revision": 9,
+      "workState": "human_owned"
+    },
+    {
+      "step": "customer cannot take staff control: current revision",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "open",
+      "controlMode": "human",
+      "revision": 9,
+      "workState": "human_owned"
+    },
+    {
+      "step": "customer cannot take staff control",
+      "status": 403,
+      "code": "forbidden"
+    },
+    {
+      "step": "customer confirms issue working: current revision",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "open",
+      "controlMode": "human",
+      "revision": 9,
+      "workState": "human_owned"
+    },
+    {
+      "step": "customer confirms issue working",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "resolved",
+      "controlMode": "human",
+      "revision": 10,
+      "workState": "human_owned"
+    },
+    {
+      "step": "still broken reopens same ticket: current revision",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "resolved",
+      "controlMode": "human",
+      "revision": 10,
+      "workState": "human_owned"
+    },
+    {
+      "step": "still broken reopens same ticket",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "open",
+      "controlMode": "human",
+      "revision": 11,
+      "workState": "human_owned"
+    },
+    {
+      "step": "finish synthetic QA ticket resolved: current revision",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "open",
+      "controlMode": "human",
+      "revision": 11,
+      "workState": "human_owned"
+    },
+    {
+      "step": "finish synthetic QA ticket resolved",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "resolved",
+      "controlMode": "human",
+      "revision": 12,
+      "workState": "human_owned"
+    },
+    {
+      "step": "ticket route reads same conversation",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "resolved",
+      "controlMode": "human",
+      "revision": 12,
+      "workState": "human_owned"
+    },
+    {
+      "step": "history lists same issue",
+      "status": 200
+    },
+    {
+      "step": "final saved conversation",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "resolved",
+      "controlMode": "human",
+      "revision": 12,
+      "workState": "human_owned"
+    },
+    {
+      "step": "read conversation",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "1719488a-ef36-47e7-8d8b-3f6d2f598ef1",
+      "ticketId": "a30f6d3f-7121-4dd2-8586-ca1ce907c980",
+      "ticketNumber": 8,
+      "ticketStatus": "resolved",
+      "controlMode": "human",
+      "revision": 12,
+      "workState": "human_owned"
+    }
+  ]
+}

@@ -1,0 +1,201 @@
+{
+  "recordedAt": "2026-12-03T00:01:12.474Z",
+  "outcome": "pass",
+  "pcProductionCommit": "4c8fe0846e9e402f104846b35afeae16abf5321a",
+  "previewSource": "341e4509c318686174e76569c267028357cc824c",
+  "jobs": [
+    {
+      "ai": {
+        "model": "gpt-6.2-sol",
+        "responseId": "resp_09b8ee3c3988e9e6016b10b0d19bf487d28a3a5661100eb88a",
+        "usage": {
+          "input_tokens": 1337,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cache_write_tokens_details": {
+              "ttl_12h_tokens": 0,
+              "ttl_30m_tokens": 0
+            },
+            "cached_tokens": 0
+          },
+          "output_tokens": 157,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 1494
+        }
+      },
+      "attempts": 1,
+      "bindingId": "149614da-3986-43f0-b553-eb611625d4a1",
+      "createdAt": "2026-12-02T23:59:12.579104+00:00",
+      "deviceId": "04563824-cbaf-4630-bdec-9baef3c1a4e8",
+      "finishedAt": "2026-12-02T23:59:26.658199+00:00",
+      "id": "24e8e793-a6ac-4206-8051-b4fe4386ca42",
+      "phase": "device_work",
+      "result": {
+        "code": "MANAGED_FILE_RESTORED",
+        "customerSummary": "The managed configuration was restored and its exact approved contents were verified with a separate fresh read.",
+        "evidence": {
+          "before": {
+            "bytes": 49,
+            "observedAt": "2026-12-02T23:59:24.110Z",
+            "sha256": "3d46b226741b20f37110574493d8dce93c102cd4c931dd9d772a40ee1ff38616"
+          },
+          "bindingId": "149614da-3986-43f0-b553-eb611625d4a1",
+          "deviceId": "04563824-cbaf-4630-bdec-9baef3c1a4e8",
+          "health": {
+            "mode": "full",
+            "observedAt": "2026-12-02T23:59:19.922Z",
+            "ok": true
+          },
+          "jobId": "24e8e793-a6ac-4206-8051-b4fe4386ca42",
+          "operation": {
+            "changed": true,
+            "id": "55deac62-16cd-428f-91c2-a393493382ef",
+            "reconciled": false,
+            "requestId": "4de55220-acaf-48ce-9675-3f3cee4c1b82"
+          },
+          "pcDeviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+          "runbookId": "managed_file_restore",
+          "runbookVersion": 1,
+          "scopeEvidenceSha256": "a80c1af8d08196b34b804a44eb9d00ba9ddc4d5e44652c94cefbe0a91eeb4813",
+          "verification": {
+            "bytes": 50,
+            "matched": true,
+            "method": "independent_file_readback",
+            "observedAt": "2026-12-02T23:59:26.481Z",
+            "sha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18"
+          }
+        },
+        "intent": "support_request",
+        "publicSender": "system",
+        "verified": true
+      },
+      "state": "succeeded"
+    }
+  ],
+  "operations": [
+    {
+      "createdAt": "2026-12-02T23:59:17.517228+00:00",
+      "evidence": {
+        "recordedAt": "2026-12-02T23:59:19.872Z"
+      },
+      "id": "1f40b4bd-1e8c-432c-9dee-de81ff1ce19a",
+      "jobId": "24e8e793-a6ac-4206-8051-b4fe4386ca42",
+      "mutating": false,
+      "readBytes": null,
+      "readSha256": null,
+      "receiptState": "completed",
+      "requestId": "0d169dea-1bfc-4996-84b5-97fb995e2b1c",
+      "resultBytes": null,
+      "state": "completed",
+      "stepKey": "managed_file_restore:health:701e5574-8ed1-4b0d-921f-686271f178d4",
+      "tool": "system.health",
+      "updatedAt": "2026-12-02T23:59:19.902221+00:00"
+    },
+    {
+      "createdAt": "2026-12-02T23:59:20.12152+00:00",
+      "evidence": {
+        "recordedAt": "2026-12-02T23:59:22.789Z"
+      },
+      "id": "d4b4f37b-c3c4-488c-a3da-20a4727a99d4",
+      "jobId": "24e8e793-a6ac-4206-8051-b4fe4386ca42",
+      "mutating": false,
+      "readBytes": null,
+      "readSha256": null,
+      "receiptState": "completed",
+      "requestId": "9c3a0413-b6c4-4374-b188-9aa9e338daf7",
+      "resultBytes": null,
+      "state": "completed",
+      "stepKey": "managed_file_restore:metadata:701e5574-8ed1-4b0d-921f-686271f178d4",
+      "tool": "filesystem.info",
+      "updatedAt": "2026-12-02T23:59:22.835444+00:00"
+    },
+    {
+      "createdAt": "2026-12-02T23:59:22.985251+00:00",
+      "evidence": {
+        "recordedAt": "2026-12-02T23:59:24.030Z"
+      },
+      "id": "3825f192-ebeb-43e2-83f1-626fca3b486d",
+      "jobId": "24e8e793-a6ac-4206-8051-b4fe4386ca42",
+      "mutating": false,
+      "readBytes": 49,
+      "readSha256": "3d46b226741b20f37110574493d8dce93c102cd4c931dd9d772a40ee1ff38616",
+      "receiptState": "completed",
+      "requestId": "46748e9a-5ba7-4c24-94a8-53114cb01bd5",
+      "resultBytes": null,
+      "state": "completed",
+      "stepKey": "managed_file_restore:before:701e5574-8ed1-4b0d-921f-686271f178d4",
+      "tool": "filesystem.read",
+      "updatedAt": "2026-12-02T23:59:24.092872+00:00"
+    },
+    {
+      "createdAt": "2026-12-02T23:59:24.238861+00:00",
+      "evidence": {
+        "recordedAt": "2026-12-02T23:59:25.294Z"
+      },
+      "id": "55deac62-16cd-428f-91c2-a393493382ef",
+      "jobId": "24e8e793-a6ac-4206-8051-b4fe4386ca42",
+      "mutating": true,
+      "readBytes": null,
+      "readSha256": null,
+      "receiptState": "completed",
+      "requestId": "4de55220-acaf-48ce-9675-3f3cee4c1b82",
+      "resultBytes": 50,
+      "state": "completed",
+      "stepKey": "managed_file_restore:restore:v1",
+      "tool": "filesystem.write",
+      "updatedAt": "2026-12-02T23:59:25.324525+00:00"
+    },
+    {
+      "createdAt": "2026-12-02T23:59:25.487988+00:00",
+      "evidence": {
+        "bytes": 50,
+        "expectedBytes": 50,
+        "expectedSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+        "matched": true,
+        "method": "independent_file_readback",
+        "observedAt": "2026-12-02T23:59:26.481Z",
+        "recordedAt": "2026-12-02T23:59:26.567Z",
+        "sha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+        "verified": true
+      },
+      "id": "d980c413-7937-41b3-a9a2-1b4c68fafed3",
+      "jobId": "24e8e793-a6ac-4206-8051-b4fe4386ca42",
+      "mutating": false,
+      "readBytes": 50,
+      "readSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+      "receiptState": "completed",
+      "requestId": "80ec9ce7-202a-43ce-8225-1d789acd1c04",
+      "resultBytes": null,
+      "state": "completed",
+      "stepKey": "managed_file_restore:verify:701e5574-8ed1-4b0d-921f-686271f178d4",
+      "tool": "filesystem.read",
+      "updatedAt": "2026-12-02T23:59:26.595895+00:00"
+    }
+  ],
+  "ticket": {
+    "conversationId": "74d9ffe5-302c-405d-b22b-df5d74170985",
+    "id": "13f815ba-ae89-4d52-924b-8260c49fea71",
+    "resolvedAt": "2026-12-02T23:59:26.662431+00:00",
+    "status": "resolved",
+    "ticketNumber": 9
+  },
+  "independentOwnerRead": {
+    "requestId": "76a13fbb-98be-428a-99ae-7ea95128788d",
+    "tool": "filesystem.read",
+    "size": 50,
+    "sha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18",
+    "complete": true,
+    "exactContentValidated": true
+  },
+  "assertions": {
+    "oneJob": true,
+    "oneAttempt": true,
+    "oneCompletedWrite": true,
+    "distinctPostWriteRead": true,
+    "postconditionMatchesApprovedBytes": true,
+    "independentOwnerReadMatches": true,
+    "ticketResolvedFromVerifiedEvidence": true
+  }
+}

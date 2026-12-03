@@ -115,7 +115,10 @@ export function mergeSupportMessages(current = [], incoming = []) {
   }
   return [...byId.values()].sort((a, b) => {
     const dateDifference = (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0)
-    return dateDifference || a.id.localeCompare(b.id)
+    // One transaction can timestamp a customer's message and its receipt
+    // identically. Show the authored message before that system receipt.
+    const receiptDifference = Number(a.senderType === 'system') - Number(b.senderType === 'system')
+    return dateDifference || receiptDifference || a.id.localeCompare(b.id)
   })
 }
 
@@ -136,6 +139,15 @@ export function mergeSupportSnapshot(previous, incoming, { older = false, preser
 }
 
 export function workPresentation(snapshot) {
+  const ticketStatus = snapshot?.ticket?.status
+  // Customer completion follows the authoritative ticket. A previous job can
+  // remain human-owned in the audit history after the customer confirms a fix.
+  if (ticketStatus === 'resolved' || ticketStatus === 'closed') {
+    return {
+      label: ticketStatus === 'resolved' ? 'Resolved' : 'Closed',
+      summary: `This request is ${ticketStatus}. If the issue is still happening, choose Still broken to reopen this same request.`,
+    }
+  }
   const work = snapshot?.work
   const labels = {
     queued: 'Queued', pending: 'Queued', running: 'In progress', processing: 'In progress',

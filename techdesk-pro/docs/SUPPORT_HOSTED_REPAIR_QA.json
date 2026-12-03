@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-12-02T23:59:07.853Z",
+  "outcome": "pass",
+  "sourceSha": "341e4509c318686174e76569c267028357cc824c",
+  "previewOrigin": "https://it-support-e-commerce-gj94wzgfn-komlan-kouhikos-projects.vercel.app",
+  "personalCommandsSourceSha": "4c8fe0846e9e402f104846b35afeae16abf5321a",
+  "authorization": "One approved QA managed configuration restoration through the hosted Kocre worker.",
+  "request": {
+    "clientMessageId": "8a7b6ae3-07ae-4ff2-8b74-ae7512b0ef0d",
+    "message": "[QA hosted repair] Please restore the approved managed configuration to its expected contents.",
+    "deviceId": "04563824-cbaf-4630-bdec-9baef3c1a4e8"
+  },
+  "bindingId": "149614da-3986-43f0-b553-eb611625d4a1",
+  "personalCommandsDeviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+  "expected": {
+    "bytes": 50,
+    "sha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18"
+  },
+  "priorAdmissionRead": {
+    "bytes": 49,
+    "sha256": "3d46b226741b20f37110574493d8dce93c102cd4c931dd9d772a40ee1ff38616",
+    "sourceReport": "PC_SERVICE_ADMISSION_QA.json"
+  },
+  "sessionTokensPersisted": false,
+  "manualDeviceWrites": false,
+  "responses": [
+    {
+      "step": "hosted repair: single customer message",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "74d9ffe5-302c-405d-b22b-df5d74170985",
+      "controlMode": "ai",
+      "revision": 3,
+      "workState": "queued",
+      "observedAt": "2026-12-02T23:59:12.740Z"
+    },
+    {
+      "step": "hosted repair: progress read",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "74d9ffe5-302c-405d-b22b-df5d74170985",
+      "controlMode": "ai",
+      "revision": 3,
+      "workState": "running",
+      "observedAt": "2026-12-02T23:59:13.999Z"
+    },
+    {
+      "step": "hosted repair: progress read",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "74d9ffe5-302c-405d-b22b-df5d74170985",
+      "ticketId": "13f815ba-ae89-4d52-924b-8260c49fea71",
+      "ticketNumber": 9,
+      "ticketStatus": "open",
+      "controlMode": "ai",
+      "revision": 5,
+      "workState": "running",
+      "observedAt": "2026-12-02T23:59:17.391Z"
+    },
+    {
+      "step": "hosted repair: progress read",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "74d9ffe5-302c-405d-b22b-df5d74170985",
+      "ticketId": "13f815ba-ae89-4d52-924b-8260c49fea71",
+      "ticketNumber": 9,
+      "ticketStatus": "open",
+      "controlMode": "ai",
+      "revision": 5,
+      "workState": "running",
+      "observedAt": "2026-12-02T23:59:20.831Z"
+    },
+    {
+      "step": "hosted repair: progress read",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "74d9ffe5-302c-405d-b22b-df5d74170985",
+      "ticketId": "13f815ba-ae89-4d52-924b-8260c49fea71",
+      "ticketNumber": 9,
+      "ticketStatus": "open",
+      "controlMode": "ai",
+      "revision": 5,
+      "workState": "running",
+      "observedAt": "2026-12-02T23:59:24.255Z"
+    },
+    {
+      "step": "hosted repair: progress read",
+      "status": 200,
+      "accepted": true,
+      "conversationId": "74d9ffe5-302c-405d-b22b-df5d74170985",
+      "ticketId": "13f815ba-ae89-4d52-924b-8260c49fea71",
+      "ticketNumber": 9,
+      "ticketStatus": "resolved",
+      "controlMode": "ai",
+      "revision": 6,
+      "workState": "succeeded",
+      "observedAt": "2026-12-02T23:59:27.586Z"
+    }
+  ],
+  "history": [
+    {
+      "id": "01cd80cd-38ac-431e-80fd-951d55b0daf7",
+      "clientMessageId": null,
+      "senderType": "system",
+      "senderId": null,
+      "body": "Your message is saved.",
+      "createdAt": "2026-12-02T23:59:12.36295+00:00",
+      "isInternalNote": false,
+      "aiGenerated": false
+    },
+    {
+      "id": "439b06b2-f34b-4554-8295-0daf9f231998",
+      "clientMessageId": "8a7b6ae3-07ae-4ff2-8b74-ae7512b0ef0d",
+      "senderType": "client",
+      "senderId": "583dfa76-acc8-4b54-84f8-6c2404437519",
+      "body": "[QA hosted repair] Please restore the approved managed configuration to its expected contents.",
+      "createdAt": "2026-12-02T23:59:12.36295+00:00",
+      "isInternalNote": false,
+      "aiGenerated": false
+    },
+    {
+      "id": "f33a46d6-480e-4324-867a-67f743a0b28a",
+      "clientMessageId": null,
+      "senderType": "system",
+      "senderId": null,
+      "body": "Support request KIT-9 has been created.",
+      "createdAt": "2026-12-02T23:59:16.556958+00:00",
+      "isInternalNote": false,
+      "aiGenerated": false
+    },
+    {
+      "id": "a5b427d3-bf29-45c6-9983-7283134dbd9c",
+      "clientMessageId": null,
+      "senderType": "system",
+      "senderId": null,
+      "body": "The managed configuration was restored and its exact approved contents were verified with a separate fresh read. This resolves the request to restore that managed configuration. If the original application issue continues, choose \u201cStill broken\u201d.",
+      "createdAt": "2026-12-02T23:59:26.646773+00:00",
+      "isInternalNote": false,
+      "aiGenerated": false
+    }
+  ],
+  "accepted": {
+    "accepted": true,
+    "conversation": {
+      "id": "74d9ffe5-302c-405d-b22b-df5d74170985",
+      "title": "[QA hosted repair] Please restore the approved managed configuration to its expected contents.",
+      "ticketId": null,
+      "controlMode": "ai",
+      "revision": 3,
+      "deviceId": "04563824-cbaf-4630-bdec-9baef3c1a4e8",
+      "createdAt": "2026-12-02T23:59:12.48173+00:00",
+      "updatedAt": "2026-12-02T23:59:12.594011+00:00",
+      "supportStartedAt": null
+    },
+    "ticket": null,
+    "work": {
+      "state": "queued",
+      "phase": "intake",
+      "customerSummary": "Your message is saved."
+    },
+    "acceptedMessage": {
+      "id": "439b06b2-f34b-4554-8295-0daf9f231998",
+      "clientMessageId": "8a7b6ae3-07ae-4ff2-8b74-ae7512b0ef0d",
+      "senderType": "client",
+      "senderId": null,
+      "body": "[QA hosted repair] Please restore the approved managed configuration to its expected contents.",
+      "createdAt": "2026-12-02T23:59:12.36295+00:00",
+      "isInternalNote": false,
+      "aiGenerated": false
+    }
+  },
+  "conversationId": "74d9ffe5-302c-405d-b22b-df5d74170985",
+  "ticketId": "13f815ba-ae89-4d52-924b-8260c49fea71",
+  "ticketNumber": 9,
+  "finalState": {
+    "ticketStatus": "resolved",
+    "controlMode": "ai",
+    "work": {
+      "state": "succeeded",
+      "phase": "device_work",
+      "customerSummary": "The managed configuration was restored and its exact approved contents were verified with a separate fresh read.",
+      "updatedAt": "2026-12-02T23:59:26.658199+00:00"
+    },
+    "revision": 6,
+    "selectedDeviceId": "04563824-cbaf-4630-bdec-9baef3c1a4e8"
+  },
+  "availableActions": [
+    "request_human",
+    "still_broken"
+  ],
+  "applicationReportedResolved": true,
+  "finishedAt": "2026-12-02T23:59:27.586Z",
+  "pollingFinishedAt": "2026-12-02T23:59:27.587Z",
+  "pollingDurationMs": 14847,
+  "operationEvidence": "SUPPORT_HOSTED_REPAIR_OPERATIONS.json",
+  "privateOperationReview": {
+    "oneJob": true,
+    "oneAttempt": true,
+    "completedWriteCount": 1,
+    "independentPostWriteRead": true,
+    "independentOwnerRead": true,
+    "expectedBytes": 50,
+    "expectedSha256": "e8c517ba8a01d21f7fbb07ed820a600efca2403231b59f5b52df239be9768f18"
+  }
+}

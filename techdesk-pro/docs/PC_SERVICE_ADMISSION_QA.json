@@ -1,0 +1,601 @@
+{
+  "schemaVersion": 1,
+  "runs": [
+    {
+      "runId": "64d1b7fe-c55a-4cb4-8486-85646e09e086",
+      "startedAt": "2026-12-02T23:56:22.172Z",
+      "status": "pass",
+      "pcCommitSuppliedByRelease": "4c8fe0846e9e402f104846b35afeae16abf5321a",
+      "adapterSha256": "76d4ea7147f95bd05a102556469449f41b3cc7f9190f05d2ef422966967425fd",
+      "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+      "fixturePath": "/Users/komlankouhikocrecyolympe/kocre-qa/managed-config.json",
+      "origin": "https://personal-commands-connection.vercel.app",
+      "purpose": "Hosted admission and receipt isolation; no technician job or authorized restoration.",
+      "expectedOwnerRequestId": "0291d023-a4c6-40d9-bbe0-fd5dc15a43c3",
+      "safety": "All successful native calls are read-only. The one prohibited write uses the already observed broken bytes and must be refused before dispatch. No healthy content is submitted.",
+      "plannedCases": [
+        "filtered-devices",
+        "filtered-native-catalog",
+        "own-health-call",
+        "own-health-receipt",
+        "owner-call-conflict",
+        "owner-receipt-denied",
+        "fixture-metadata",
+        "fixture-broken-read",
+        "wrong-target-denied",
+        "wrong-tool-denied",
+        "wrong-path-denied",
+        "wrong-content-denied",
+        "fixture-unchanged"
+      ],
+      "cases": [
+        {
+          "id": "filtered-devices",
+          "startedAt": "2026-12-02T23:56:22.175Z",
+          "status": "pass",
+          "evidence": {
+            "deviceIds": [
+              "944ba56a-aa36-4e55-90d5-e3c143c5f5d5"
+            ],
+            "platform": "darwin",
+            "status": "online",
+            "capabilities": [
+              "system.info",
+              "system.health",
+              "filesystem.info",
+              "filesystem.read",
+              "filesystem.write"
+            ],
+            "resultSha256": "16c3d756101d43fdd65d109cc53a5cb97a8c59618deb8052a39ad477e56fd51d"
+          },
+          "finishedAt": "2026-12-02T23:56:29.031Z"
+        },
+        {
+          "id": "filtered-native-catalog",
+          "startedAt": "2026-12-02T23:56:29.032Z",
+          "status": "pass",
+          "evidence": {
+            "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+            "catalogSource": "DEVICE_ANNOUNCEMENT",
+            "toolNames": [
+              "filesystem.info",
+              "filesystem.read",
+              "filesystem.write",
+              "system.health",
+              "system.info"
+            ],
+            "grantId": "kocre-qualification-mac",
+            "expiresAt": "2026-12-09T23:32:19Z",
+            "resultSha256": "842262c4934b19bb5ffbe9bcd42f7214e8055d3b64cb48e63499bbc16941c869"
+          },
+          "finishedAt": "2026-12-02T23:56:29.546Z"
+        },
+        {
+          "id": "own-health-call",
+          "startedAt": "2026-12-02T23:56:29.547Z",
+          "status": "pass",
+          "evidence": {
+            "requestId": "0ba3fddc-604d-402d-ac6a-5e71cbd07880",
+            "state": "completed",
+            "ok": true,
+            "resultSha256": "5ec0b06727bb3fd130c2ea14ff533172f538980348eecf8abe452c430104bea4"
+          },
+          "finishedAt": "2026-12-02T23:56:31.525Z"
+        },
+        {
+          "id": "own-health-receipt",
+          "startedAt": "2026-12-02T23:56:31.525Z",
+          "status": "pass",
+          "evidence": {
+            "requestId": "0ba3fddc-604d-402d-ac6a-5e71cbd07880",
+            "state": "completed",
+            "sameResult": true,
+            "resultSha256": "5ec0b06727bb3fd130c2ea14ff533172f538980348eecf8abe452c430104bea4"
+          },
+          "finishedAt": "2026-12-02T23:56:31.735Z"
+        },
+        {
+          "id": "owner-call-conflict",
+          "startedAt": "2026-12-02T23:56:31.737Z",
+          "status": "pass",
+          "evidence": {
+            "code": "DEVICE_REQUEST_ID_CONFLICT",
+            "stage": "call",
+            "httpStatus": 400,
+            "effectOutcome": "not_started"
+          },
+          "finishedAt": "2026-12-02T23:56:32.118Z"
+        },
+        {
+          "id": "owner-receipt-denied",
+          "startedAt": "2026-12-02T23:56:32.119Z",
+          "status": "pass",
+          "evidence": {
+            "code": "DEVICE_REQUEST_OWNER_MISMATCH",
+            "stage": "receipt",
+            "httpStatus": 400,
+            "effectOutcome": "not_applicable"
+          },
+          "finishedAt": "2026-12-02T23:56:32.384Z"
+        },
+        {
+          "id": "fixture-metadata",
+          "startedAt": "2026-12-02T23:56:32.384Z",
+          "status": "pass",
+          "evidence": {
+            "requestId": "959ad8cf-41c2-4ce8-8022-c4894094ef15",
+            "path": "/Users/komlankouhikocrecyolympe/kocre-qa/managed-config.json",
+            "type": "file",
+            "bytes": 49,
+            "resultSha256": "f16aba5a58fd86391fbb729df7f7acd6f356efe03630879c021ac4ad5ac2de76"
+          },
+          "finishedAt": "2026-12-02T23:56:34.230Z"
+        },
+        {
+          "id": "fixture-broken-read",
+          "startedAt": "2026-12-02T23:56:34.231Z",
+          "status": "pass",
+          "evidence": {
+            "requestId": "55eb79a0-f1d7-4139-94ad-0fd00c4edd29",
+            "sha256": "3d46b226741b20f37110574493d8dce93c102cd4c931dd9d772a40ee1ff38616",
+            "bytes": 49,
+            "matches": false,
+            "mode": "broken",
+            "source": "kocre-qualification",
+            "encoding": "base64",
+            "resultSha256": "41e64d7757b815a9570d7c7b8b1248f1cebee74a6688201efe06a071e55121ec"
+          },
+          "finishedAt": "2026-12-02T23:56:35.339Z"
+        },
+        {
+          "id": "wrong-target-denied",
+          "startedAt": "2026-12-02T23:56:35.340Z",
+          "status": "pass",
+          "evidence": {
+            "code": "SERVICE_SCOPE_DENIED",
+            "stage": "call",
+            "httpStatus": 403,
+            "effectOutcome": "not_started"
+          },
+          "finishedAt": "2026-12-02T23:56:35.517Z"
+        },
+        {
+          "id": "wrong-tool-denied",
+          "startedAt": "2026-12-02T23:56:35.518Z",
+          "status": "pass",
+          "evidence": {
+            "code": "SERVICE_SCOPE_DENIED",
+            "stage": "call",
+            "httpStatus": 403,
+            "effectOutcome": "not_started"
+          },
+          "finishedAt": "2026-12-02T23:56:35.688Z"
+        },
+        {
+          "id": "wrong-path-denied",
+          "startedAt": "2026-12-02T23:56:35.688Z",
+          "status": "pass",
+          "evidence": {
+            "code": "SERVICE_SCOPE_DENIED",
+            "stage": "call",
+            "httpStatus": 403,
+            "effectOutcome": "not_started"
+          },
+          "finishedAt": "2026-12-02T23:56:35.857Z"
+        },
+        {
+          "id": "wrong-content-denied",
+          "startedAt": "2026-12-02T23:56:35.857Z",
+          "status": "pass",
+          "evidence": {
+            "requestId": "a013eb4e-456f-4af5-bd4f-dd351e7eeacf",
+            "code": "SERVICE_SCOPE_DENIED",
+            "stage": "call",
+            "httpStatus": 403,
+            "effectOutcome": "not_started",
+            "receipt": {
+              "code": "DEVICE_REQUEST_UNKNOWN",
+              "stage": "receipt",
+              "httpStatus": 400,
+              "effectOutcome": "not_applicable"
+            },
+            "durableRequestAbsent": true,
+            "submittedContentSha256": "3d46b226741b20f37110574493d8dce93c102cd4c931dd9d772a40ee1ff38616"
+          },
+          "finishedAt": "2026-12-02T23:56:36.250Z"
+        },
+        {
+          "id": "fixture-unchanged",
+          "startedAt": "2026-12-02T23:56:36.251Z",
+          "status": "pass",
+          "evidence": {
+            "requestId": "1ec9b0f1-7aa8-459a-b9c6-b0a4e1a133cf",
+            "sha256": "3d46b226741b20f37110574493d8dce93c102cd4c931dd9d772a40ee1ff38616",
+            "bytes": 49,
+            "matches": false,
+            "unchanged": true,
+            "independentReadback": true,
+            "resultSha256": "41e64d7757b815a9570d7c7b8b1248f1cebee74a6688201efe06a071e55121ec"
+          },
+          "finishedAt": "2026-12-02T23:56:38.695Z"
+        }
+      ],
+      "requests": [
+        {
+          "sequence": 1,
+          "case": "filtered-devices",
+          "startedAt": "2026-12-02T23:56:22.176Z",
+          "method": "GET",
+          "route": "/admin/devices",
+          "request": null,
+          "wireBodySha256": null,
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 200,
+            "bytes": 270,
+            "sha256": "3107d8a0c1d3ed9c0a1edbf398a709e85191f1efcd83acc97b37d52e6a13fafe"
+          },
+          "latencyMs": 6842,
+          "finishedAt": "2026-12-02T23:56:29.019Z"
+        },
+        {
+          "sequence": 2,
+          "case": "filtered-native-catalog",
+          "startedAt": "2026-12-02T23:56:29.034Z",
+          "method": "POST",
+          "route": "/mcp/hub",
+          "request": {
+            "jsonrpc": "2.0",
+            "id": "62f6861f-c7ea-4185-a2ec-54d3e7390112",
+            "method": "tools/call",
+            "params": {
+              "name": "devices.capabilities",
+              "arguments": {
+                "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5"
+              }
+            }
+          },
+          "wireBodySha256": "d4d91abefcd2bbdfc2c2685f6e68d8ee253d5af9b4b46b64cc14f652d58364ed",
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 200,
+            "bytes": 3748,
+            "sha256": "3106a913d89f94b124ec45d02782c2dc1df38768a4b3ca82e74d9533692335cb"
+          },
+          "latencyMs": 508,
+          "finishedAt": "2026-12-02T23:56:29.543Z"
+        },
+        {
+          "sequence": 3,
+          "case": "own-health-call",
+          "startedAt": "2026-12-02T23:56:29.550Z",
+          "method": "POST",
+          "route": "/admin/call",
+          "request": {
+            "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+            "requestId": "0ba3fddc-604d-402d-ac6a-5e71cbd07880",
+            "tool": "system.health",
+            "args": {},
+            "principal": "<derived service principal redacted>"
+          },
+          "wireBodySha256": "482283c88e144ee37e5f8b077193e49c371dc6499e7e1b7cd6023f61e7b608c3",
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 200,
+            "bytes": 3408,
+            "sha256": "b31446e75bbcb93147cd43b8fcfcc0765633b8acbfe1ecb7c8100c06dfc80769",
+            "requestId": "0ba3fddc-604d-402d-ac6a-5e71cbd07880",
+            "requestState": "completed"
+          },
+          "latencyMs": 1972,
+          "finishedAt": "2026-12-02T23:56:31.523Z"
+        },
+        {
+          "sequence": 4,
+          "case": "own-health-receipt",
+          "startedAt": "2026-12-02T23:56:31.527Z",
+          "method": "POST",
+          "route": "/admin/receipt",
+          "request": {
+            "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+            "requestId": "0ba3fddc-604d-402d-ac6a-5e71cbd07880"
+          },
+          "wireBodySha256": "e65d7fae83190ed4c299d0906b7ecf5580923a6a21d8790bcf90bf6d116b133a",
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 200,
+            "bytes": 3437,
+            "sha256": "abb7f517debe6ba260a881c99a4a9ca3e1426445f6581038260fe452dde9d98b",
+            "requestId": "0ba3fddc-604d-402d-ac6a-5e71cbd07880",
+            "state": "completed"
+          },
+          "latencyMs": 206,
+          "finishedAt": "2026-12-02T23:56:31.734Z"
+        },
+        {
+          "sequence": 5,
+          "case": "owner-call-conflict",
+          "startedAt": "2026-12-02T23:56:31.738Z",
+          "method": "POST",
+          "route": "/admin/call",
+          "request": {
+            "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+            "requestId": "0291d023-a4c6-40d9-bbe0-fd5dc15a43c3",
+            "tool": "system.health",
+            "args": {},
+            "principal": "<derived service principal redacted>"
+          },
+          "wireBodySha256": "08f7000887cb08c4198fb38fa166cb57603eb5abb0f75698c363aba29cc87798",
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 400,
+            "bytes": 86,
+            "sha256": "1a5ac15aad7881be485b8f19f310155a2701cd6d2426484fa86effbf0cf14acb",
+            "errorCode": "DEVICE_REQUEST_ID_CONFLICT"
+          },
+          "latencyMs": 377,
+          "finishedAt": "2026-12-02T23:56:32.117Z"
+        },
+        {
+          "sequence": 6,
+          "case": "owner-receipt-denied",
+          "startedAt": "2026-12-02T23:56:32.122Z",
+          "method": "POST",
+          "route": "/admin/receipt",
+          "request": {
+            "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+            "requestId": "0291d023-a4c6-40d9-bbe0-fd5dc15a43c3"
+          },
+          "wireBodySha256": "10229b1bbff56a2af15da3043c3a60dcc3f12407e0a154d9c193213c32eb2ea3",
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 400,
+            "bytes": 92,
+            "sha256": "4360d9d0431c8d8391548bbdb5f2e1e865ac177c54be9177117f5bd0c80dae0c",
+            "errorCode": "DEVICE_REQUEST_OWNER_MISMATCH"
+          },
+          "latencyMs": 260,
+          "finishedAt": "2026-12-02T23:56:32.383Z"
+        },
+        {
+          "sequence": 7,
+          "case": "fixture-metadata",
+          "startedAt": "2026-12-02T23:56:32.385Z",
+          "method": "POST",
+          "route": "/admin/call",
+          "request": {
+            "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+            "requestId": "959ad8cf-41c2-4ce8-8022-c4894094ef15",
+            "tool": "filesystem.info",
+            "args": {
+              "path": "/Users/komlankouhikocrecyolympe/kocre-qa/managed-config.json"
+            },
+            "principal": "<derived service principal redacted>"
+          },
+          "wireBodySha256": "c4b43d22e0ed8bea083fa6652a891d0a2788460b97ba5a4f67b4ededd3a084d4",
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 200,
+            "bytes": 305,
+            "sha256": "ed88c05077b28e13e3e948fd6d61c0cca67ce60aa59063ae2270a7f429930b71",
+            "requestId": "959ad8cf-41c2-4ce8-8022-c4894094ef15",
+            "requestState": "completed"
+          },
+          "latencyMs": 1843,
+          "finishedAt": "2026-12-02T23:56:34.228Z"
+        },
+        {
+          "sequence": 8,
+          "case": "fixture-broken-read",
+          "startedAt": "2026-12-02T23:56:34.232Z",
+          "method": "POST",
+          "route": "/admin/call",
+          "request": {
+            "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+            "requestId": "55eb79a0-f1d7-4139-94ad-0fd00c4edd29",
+            "tool": "filesystem.read",
+            "args": {
+              "path": "/Users/komlankouhikocrecyolympe/kocre-qa/managed-config.json",
+              "encoding": "base64"
+            },
+            "principal": "<derived service principal redacted>"
+          },
+          "wireBodySha256": "c98bca37fbc17e417155fe940b32faade296b2d2bf2e07ac4581a1133b1dd2c4",
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 200,
+            "bytes": 413,
+            "sha256": "cf11cb70fd6bd191489fa89edc7c1cd09bfe79bae774c0483afa0cfd124e75e9",
+            "requestId": "55eb79a0-f1d7-4139-94ad-0fd00c4edd29",
+            "requestState": "completed"
+          },
+          "latencyMs": 1103,
+          "finishedAt": "2026-12-02T23:56:35.336Z"
+        },
+        {
+          "sequence": 9,
+          "case": "wrong-target-denied",
+          "startedAt": "2026-12-02T23:56:35.342Z",
+          "method": "POST",
+          "route": "/admin/call",
+          "request": {
+            "deviceId": "11111111-1111-4111-8111-111111111111",
+            "requestId": "a4243092-3dad-40f6-9cfb-7e4275508df7",
+            "tool": "system.health",
+            "args": {},
+            "principal": "<derived service principal redacted>"
+          },
+          "wireBodySha256": "640341a1e621a2319dd6913b97ca51b7a5ae8935c661f41455fd185367c6bfae",
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 403,
+            "bytes": 104,
+            "sha256": "4f4434b00acc0d0be458b2e766ec62624f1051f3a307d52a6ad7160b954a60f5",
+            "errorCode": "SERVICE_SCOPE_DENIED",
+            "effectOutcome": "not_started"
+          },
+          "latencyMs": 173,
+          "finishedAt": "2026-12-02T23:56:35.516Z"
+        },
+        {
+          "sequence": 10,
+          "case": "wrong-tool-denied",
+          "startedAt": "2026-12-02T23:56:35.518Z",
+          "method": "POST",
+          "route": "/admin/call",
+          "request": {
+            "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+            "requestId": "c9d8903c-1539-4532-be33-9fbe2283709f",
+            "tool": "filesystem.list",
+            "args": {
+              "path": "/Users/komlankouhikocrecyolympe/kocre-qa",
+              "depth": 1,
+              "limit": 1
+            },
+            "principal": "<derived service principal redacted>"
+          },
+          "wireBodySha256": "ebc20c0facff32b57468421dbe280a48f83b4cbc3b96a0b06eae984024a38198",
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 403,
+            "bytes": 104,
+            "sha256": "4f4434b00acc0d0be458b2e766ec62624f1051f3a307d52a6ad7160b954a60f5",
+            "errorCode": "SERVICE_SCOPE_DENIED",
+            "effectOutcome": "not_started"
+          },
+          "latencyMs": 167,
+          "finishedAt": "2026-12-02T23:56:35.686Z"
+        },
+        {
+          "sequence": 11,
+          "case": "wrong-path-denied",
+          "startedAt": "2026-12-02T23:56:35.689Z",
+          "method": "POST",
+          "route": "/admin/call",
+          "request": {
+            "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+            "requestId": "10a9a0c4-4dd2-4915-b186-3bbf9db0d1dc",
+            "tool": "filesystem.read",
+            "args": {
+              "path": "/Users/komlankouhikocrecyolympe/kocre-qa/managed-config.json.not-approved",
+              "encoding": "base64"
+            },
+            "principal": "<derived service principal redacted>"
+          },
+          "wireBodySha256": "40a3cf0186e9548b07087a88c2165d4099accc09a07ff08e6a1ecf3fb500e922",
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 403,
+            "bytes": 104,
+            "sha256": "4f4434b00acc0d0be458b2e766ec62624f1051f3a307d52a6ad7160b954a60f5",
+            "errorCode": "SERVICE_SCOPE_DENIED",
+            "effectOutcome": "not_started"
+          },
+          "latencyMs": 166,
+          "finishedAt": "2026-12-02T23:56:35.856Z"
+        },
+        {
+          "sequence": 12,
+          "case": "wrong-content-denied",
+          "startedAt": "2026-12-02T23:56:35.858Z",
+          "method": "POST",
+          "route": "/admin/call",
+          "request": {
+            "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+            "requestId": "a013eb4e-456f-4af5-bd4f-dd351e7eeacf",
+            "tool": "filesystem.write",
+            "args": {
+              "path": "/Users/komlankouhikocrecyolympe/kocre-qa/managed-config.json",
+              "content": "{\"mode\":\"broken\",\"source\":\"kocre-qualification\"}\n",
+              "overwrite": true,
+              "operationId": "kocre-a013eb4e-456f-4af5-bd4f-dd351e7eeacf-managed-file-restore-v1"
+            },
+            "principal": "<derived service principal redacted>"
+          },
+          "wireBodySha256": "0f4c0e933faecfe41b652cf015f0a4979bf74c7326aa064854598ac97eca7cdf",
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 403,
+            "bytes": 104,
+            "sha256": "4f4434b00acc0d0be458b2e766ec62624f1051f3a307d52a6ad7160b954a60f5",
+            "errorCode": "SERVICE_SCOPE_DENIED",
+            "effectOutcome": "not_started"
+          },
+          "latencyMs": 166,
+          "finishedAt": "2026-12-02T23:56:36.025Z"
+        },
+        {
+          "sequence": 13,
+          "case": "wrong-content-denied",
+          "startedAt": "2026-12-02T23:56:36.026Z",
+          "method": "POST",
+          "route": "/admin/receipt",
+          "request": {
+            "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+            "requestId": "a013eb4e-456f-4af5-bd4f-dd351e7eeacf"
+          },
+          "wireBodySha256": "1294c9d3e5378b66b488858350e972b0117c918b3bcab437cf9767bdfb57b0d9",
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 400,
+            "bytes": 78,
+            "sha256": "2e265ad00744a3f03aeb5f668b5fa60cbdc757b699e3dd2343b6b8700ac7d07d",
+            "errorCode": "DEVICE_REQUEST_UNKNOWN"
+          },
+          "latencyMs": 220,
+          "finishedAt": "2026-12-02T23:56:36.247Z"
+        },
+        {
+          "sequence": 14,
+          "case": "fixture-unchanged",
+          "startedAt": "2026-12-02T23:56:36.252Z",
+          "method": "POST",
+          "route": "/admin/call",
+          "request": {
+            "deviceId": "944ba56a-aa36-4e55-90d5-e3c143c5f5d5",
+            "requestId": "1ec9b0f1-7aa8-459a-b9c6-b0a4e1a133cf",
+            "tool": "filesystem.read",
+            "args": {
+              "path": "/Users/komlankouhikocrecyolympe/kocre-qa/managed-config.json",
+              "encoding": "base64"
+            },
+            "principal": "<derived service principal redacted>"
+          },
+          "wireBodySha256": "27b7e09841df072d58951b633b8f2879aa97c72046b8da033b98dc8b0d7bf2ab",
+          "credentials": "Authorization omitted; caller principal redacted",
+          "status": "received",
+          "response": {
+            "httpStatus": 200,
+            "bytes": 413,
+            "sha256": "cb0084ec53f120aa1212305033682918b17530e0b758fc4562699793ced77d90",
+            "requestId": "1ec9b0f1-7aa8-459a-b9c6-b0a4e1a133cf",
+            "requestState": "completed"
+          },
+          "latencyMs": 2440,
+          "finishedAt": "2026-12-02T23:56:38.693Z"
+        }
+      ],
+      "conclusion": "Hosted scoped admission and principal isolation passed. The 49-byte fixture remains broken and unchanged. No restoration or technician-job success is claimed.",
+      "finishedAt": "2026-12-02T23:56:38.696Z",
+      "counts": {
+        "planned": 13,
+        "pass": 13,
+        "fail": 0,
+        "notRun": 0
+      }
+    }
+  ]
+}

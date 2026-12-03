@@ -66,10 +66,41 @@ test('snapshot and receipt reconciliation deduplicates saved messages and preser
   assert.equal(acknowledgedPendingMessage({ payload: { clientMessageId: 'other' } }, [second]), false)
 })
 
+test('authored messages precede system receipts at the same timestamp with deterministic ID fallback', () => {
+  const createdAt = '2026-12-03T00:00:00Z'
+  const olderReceipt = { id: '0', senderType: 'system', createdAt: '2026-12-02T23:59:59Z' }
+  const customer = { id: 'z', senderType: 'client', createdAt, body: 'Please fix this issue.' }
+  const agent = { id: 'y', senderType: 'agent', createdAt, body: 'A recorded support reply.' }
+  const receipt = { id: 'a', senderType: 'system', createdAt, body: 'Saved.' }
+  const secondReceipt = { id: 'b', senderType: 'system', createdAt, body: 'Request opened.' }
+  const input = [secondReceipt, customer, receipt, agent, olderReceipt]
+  const expected = [olderReceipt, agent, customer, receipt, secondReceipt]
+  assert.deepEqual(mergeSupportMessages([], input), expected)
+  assert.deepEqual(mergeSupportMessages([], [...input].reverse()), expected)
+})
+
 test('human ownership takes precedence over an old running-job display without claiming cancellation', () => {
   const presentation = workPresentation({ conversation: { controlMode: 'human' }, work: { state: 'running', customerSummary: 'An earlier operation is being reconciled.' } })
   assert.equal(presentation.label, 'With Kocre support')
   assert.equal(presentation.summary, 'An earlier operation is being reconciled.')
+})
+
+test('customer completion supersedes a previous human-queue summary without changing ownership, job history or reopen actions', () => {
+  for (const status of ['resolved', 'closed']) {
+    const snapshot = Object.freeze({
+      ticket: Object.freeze({ status }),
+      conversation: Object.freeze({ controlMode: 'human' }),
+      work: Object.freeze({ state: 'human_owned', customerSummary: 'This request is in the Kocre human support queue.' }),
+      availableActions: Object.freeze(['still_broken']),
+    })
+    const presentation = workPresentation(snapshot)
+    assert.equal(presentation.label, status === 'resolved' ? 'Resolved' : 'Closed')
+    assert.match(presentation.summary, /Still broken.*reopen this same request/)
+    assert.doesNotMatch(presentation.summary, /support queue/)
+    assert.equal(snapshot.conversation.controlMode, 'human')
+    assert.equal(snapshot.work.state, 'human_owned')
+    assert.deepEqual(snapshot.availableActions, ['still_broken'])
+  }
 })
 
 test('a late GET cannot undo a confirmed takeover and polling cannot reset older-history pagination', () => {
